@@ -1856,6 +1856,7 @@
       returnToSubjectAfterAttempt = false;
     } else if (screen === "test") {
       testScreen.style.display = "block";
+      if (activeAttemptId && filteredData.length) setActiveTestMarker(activeAttemptId);
     } else if (screen === "scorecard") {
       document.getElementById("scorecardScreen").style.display = "flex";
     } else if (screen === "admin") {
