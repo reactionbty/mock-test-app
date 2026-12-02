@@ -1809,6 +1809,7 @@
       loginScreen.style.display = "flex";
       subjectScreen.style.display = "none";
     }
+    renderAttemptHistory();
   }
 
   function handleLogin(e) {
@@ -1820,6 +1821,7 @@
       sessionStorage.setItem("testbank_logged_in", "true");
       loginScreen.style.display = "none";
       subjectScreen.style.display = "block";
+      renderAttemptHistory();
       document.getElementById("loginError").classList.remove("show");
     } else {
       document.getElementById("loginError").classList.add("show");
@@ -1859,6 +1861,7 @@
   let activeAttemptId = null;
   let currentAttemptMeta = null;
   let reviewingHistoricalAttempt = false;
+  let returnToSubjectAfterAttempt = false;
 
   const loader = document.getElementById("loader");
   const subjectButtons = document.getElementById("subjectButtons");
@@ -2043,6 +2046,7 @@
     currentSubject = attempt.subject || "";
     currentChapter = attempt.chapter || "";
     activeAttemptId = attempt.id;
+    returnToSubjectAfterAttempt = true;
     currentAttemptMeta = {
       subject: attempt.subject || "",
       chapter: attempt.chapter || "",
@@ -2349,6 +2353,7 @@
   }
 
   function startTest(sec) {
+    returnToSubjectAfterAttempt = false;
     const start = (sec - 1) * QUESTIONS_PER_SECTION;
     const sectionData = data.slice(start, start + QUESTIONS_PER_SECTION);
     prepareTestQuestions(sectionData, {
@@ -2605,8 +2610,9 @@
   function exitScorecard() {
     document.getElementById("scorecardScreen").style.display = "none";
     document.getElementById("wrongAnalysis").style.display = "none";
-    if (reviewingHistoricalAttempt) {
+    if (reviewingHistoricalAttempt || returnToSubjectAfterAttempt) {
       reviewingHistoricalAttempt = false;
+      returnToSubjectAfterAttempt = false;
       subjectScreen.style.display = "block";
       renderAttemptHistory();
     } else {
@@ -2625,12 +2631,18 @@
     // Leaving a test does not complete it; its progress remains resumable.
     saveAttemptProgress();
     testScreen.style.display = "none";
-    sectionScreen.style.display = "block";
+    if (returnToSubjectAfterAttempt) {
+      subjectScreen.style.display = "block";
+      renderAttemptHistory();
+    } else {
+      sectionScreen.style.display = "block";
+    }
   }
 
   function goBackToSubjects() {
     chapterScreen.style.display = "none";
     subjectScreen.style.display = "block";
+    renderAttemptHistory();
   }
 
   function goBackToChapters() {
