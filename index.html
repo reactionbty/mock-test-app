@@ -1302,6 +1302,19 @@
     .resume-attempt-top, .attempts-section-heading, .recent-attempt-top, .recent-attempt-footer {
       display:flex; align-items:center; justify-content:space-between; gap:12px;
     }
+    .recent-attempts-toggle {
+      width:100%; display:flex; align-items:center; justify-content:space-between; gap:12px;
+      padding:13px 14px; border:1px solid var(--border); border-radius:13px;
+      background:var(--bg-card); color:var(--text-primary); text-align:left; font:inherit; cursor:pointer;
+    }
+    .recent-attempts-toggle-copy { display:flex; flex-direction:column; gap:3px; min-width:0; }
+    .recent-attempts-toggle-copy strong { font-size:14px; font-weight:700; }
+    .recent-attempts-toggle-copy small { color:var(--text-muted); font-size:12px; font-weight:400; }
+    .recent-attempts-toggle-action { display:flex; flex-shrink:0; align-items:center; gap:8px; color:var(--primary); font-size:12px; font-weight:700; }
+    .recent-attempts-chevron { display:inline-block; transition:transform .2s ease; }
+    .recent-attempts-toggle[aria-expanded="true"] .recent-attempts-chevron { transform:rotate(180deg); }
+    .recent-attempts-toggle:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+    #recentAttemptsList[hidden] { display:none; }
     .resume-attempt-label {
       color:var(--primary); font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
     }
@@ -1363,14 +1376,25 @@
     <section id="attemptHistoryPanel" class="attempt-history-panel" style="display:none;" aria-label="Your test attempts">
       <div id="resumeAttemptCard"></div>
       <div id="recentAttemptsSection" class="recent-attempts-section" style="display:none;">
-        <div class="attempts-section-heading">
-          <div>
-            <h3>Recent attempts</h3>
-            <p>Your recent practice history on this device</p>
-          </div>
-          <span id="recentAttemptsCount" class="attempts-count"></span>
-        </div>
-        <div id="recentAttemptsList" class="recent-attempts-list"></div>
+        <button
+          id="recentAttemptsToggle"
+          class="recent-attempts-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="recentAttemptsList"
+          onclick="toggleRecentAttempts()"
+        >
+          <span class="recent-attempts-toggle-copy">
+            <strong>Recent attempts</strong>
+            <small>Your previous practice tests</small>
+          </span>
+          <span class="recent-attempts-toggle-action">
+            <span id="recentAttemptsCount" class="attempts-count"></span>
+            <span id="recentAttemptsToggleLabel">Show</span>
+            <span class="recent-attempts-chevron" aria-hidden="true">&#9662;</span>
+          </span>
+        </button>
+        <div id="recentAttemptsList" class="recent-attempts-list" hidden></div>
       </div>
     </section>
     <div id="subjectButtons" class="grid"></div>
@@ -1885,6 +1909,7 @@
   // Local test history is stored only in this browser/device.
   const ATTEMPT_STORAGE_KEY = "testbank_attempt_history_v1";
   const MAX_STORED_ATTEMPTS = 8;
+  let recentAttemptsExpanded = false;
   let activeAttemptId = null;
   let currentAttemptMeta = null;
   let reviewingHistoricalAttempt = false;
@@ -1964,7 +1989,9 @@
     const recentSection = document.getElementById("recentAttemptsSection");
     const recentList = document.getElementById("recentAttemptsList");
     const countBadge = document.getElementById("recentAttemptsCount");
-    if (!panel || !resumeBox || !recentSection || !recentList || !countBadge) return;
+    const recentToggle = document.getElementById("recentAttemptsToggle");
+    const recentToggleLabel = document.getElementById("recentAttemptsToggleLabel");
+    if (!panel || !resumeBox || !recentSection || !recentList || !countBadge || !recentToggle || !recentToggleLabel) return;
 
     const attempts = readAttemptHistory().sort((a, b) =>
       new Date(b.updatedAt || b.startedAt || 0) - new Date(a.updatedAt || a.startedAt || 0)
@@ -2005,6 +2032,9 @@
       .slice(0, MAX_STORED_ATTEMPTS - (resumable ? 1 : 0));
     recentSection.style.display = recent.length ? "block" : "none";
     countBadge.innerText = String(recent.length);
+    recentToggle.setAttribute("aria-expanded", String(recentAttemptsExpanded));
+    recentToggleLabel.innerText = recentAttemptsExpanded ? "Hide" : "Show";
+    recentList.hidden = !recentAttemptsExpanded;
 
     recentList.innerHTML = recent.map(attempt => {
       const total = attempt.questions.length;
@@ -2027,6 +2057,18 @@
         '<div class="recent-attempt-footer"><span class="recent-attempt-meta">' + total + ' questions</span>' + action + '</div>' +
       '</article>';
     }).join("");
+  }
+
+  function toggleRecentAttempts() {
+    const recentList = document.getElementById("recentAttemptsList");
+    const recentToggle = document.getElementById("recentAttemptsToggle");
+    const recentToggleLabel = document.getElementById("recentAttemptsToggleLabel");
+    if (!recentList || !recentToggle || !recentToggleLabel) return;
+
+    recentAttemptsExpanded = !recentAttemptsExpanded;
+    recentList.hidden = !recentAttemptsExpanded;
+    recentToggle.setAttribute("aria-expanded", String(recentAttemptsExpanded));
+    recentToggleLabel.innerText = recentAttemptsExpanded ? "Hide" : "Show";
   }
 
   function saveAttemptProgress(status) {
