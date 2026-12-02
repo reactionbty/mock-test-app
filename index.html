@@ -1830,6 +1830,8 @@
 
     if (testScreen && testScreen.style.display !== "none" && state.screen !== "test") {
       saveAttemptProgress();
+      // A deliberate in-app Back action should not auto-open the test on the next reload.
+      clearActiveTestMarker();
     }
     restoreAppScreen(state.screen);
   }
@@ -1875,6 +1877,18 @@
   // Student practice is public; admin access is authenticated separately with Supabase Auth.
   function checkLoginStatus() {
     initializeAppHistory();
+
+    // Restore the exact unfinished test that was open before a refresh/reload.
+    const savedActiveAttemptId = getActiveTestMarker();
+    if (savedActiveAttemptId) {
+      const savedAttempt = findStoredAttempt(savedActiveAttemptId);
+      if (savedAttempt && savedAttempt.status === "in_progress" && savedAttempt.questions.length) {
+        resumeAttempt(savedActiveAttemptId);
+        return;
+      }
+      clearActiveTestMarker();
+    }
+
     subjectScreen.style.display = "block";
     renderAttemptHistory();
   }
@@ -1908,6 +1922,7 @@
 
   // Local test history is stored only in this browser/device.
   const ATTEMPT_STORAGE_KEY = "testbank_attempt_history_v1";
+  const ACTIVE_TEST_STORAGE_KEY = "testbank_active_test_v1";
   const MAX_STORED_ATTEMPTS = 8;
   let recentAttemptsExpanded = false;
   let activeAttemptId = null;
@@ -1969,6 +1984,28 @@
 
   function findStoredAttempt(id) {
     return readAttemptHistory().find(item => item.id === id) || null;
+  }
+
+  function setActiveTestMarker(attemptId) {
+    try {
+      if (attemptId) localStorage.setItem(ACTIVE_TEST_STORAGE_KEY, attemptId);
+      else localStorage.removeItem(ACTIVE_TEST_STORAGE_KEY);
+    } catch (error) {
+      console.warn("Could not save the active test marker:", error);
+    }
+  }
+
+  function getActiveTestMarker() {
+    try {
+      return localStorage.getItem(ACTIVE_TEST_STORAGE_KEY) || "";
+    } catch (error) {
+      console.warn("Could not read the active test marker:", error);
+      return "";
+    }
+  }
+
+  function clearActiveTestMarker() {
+    setActiveTestMarker("");
   }
 
   function answeredCountForAttempt(attempt) {
@@ -2073,6 +2110,14 @@
 
   function saveAttemptProgress(status) {
     if (!activeAttemptId || !filteredData.length) return;
+
+    // Keep a pointer to the currently open test; clear it when the student leaves or completes it.
+    if (status === "completed" || !testScreen || testScreen.style.display === "none") {
+      clearActiveTestMarker();
+    } else {
+      setActiveTestMarker(activeAttemptId);
+    }
+
     const existing = findStoredAttempt(activeAttemptId);
     const now = new Date().toISOString();
     const attempt = {
@@ -2134,6 +2179,7 @@
     document.getElementById("correct").innerText = String(correctCount);
     document.getElementById("wrong").innerText = String(wrongCount);
     testScreen.style.display = "block";
+    setActiveTestMarker(activeAttemptId);
     navigateAppHistory("test");
     showQuestion();
   }
@@ -2423,6 +2469,7 @@
     sectionScreen.style.display = "none";
     document.getElementById("scorecardScreen").style.display = "none";
     testScreen.style.display = "block";
+    setActiveTestMarker(activeAttemptId);
     navigateAppHistory("test");
     showQuestion();
     saveAttemptProgress();
@@ -2648,6 +2695,7 @@
       activeAttemptId = null;
       renderAttemptHistory();
     }
+    clearActiveTestMarker();
 
     testScreen.style.display = "none";
     document.getElementById("scorecardScreen").style.display = "flex";
@@ -2703,6 +2751,7 @@
   function exitTest() {
     // Leaving a test does not complete it; its progress remains resumable.
     saveAttemptProgress();
+    clearActiveTestMarker();
     navigateBackInApp(returnToSubjectAfterAttempt ? "subjects" : "section");
   }
 
