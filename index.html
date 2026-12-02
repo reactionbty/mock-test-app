@@ -1758,6 +1758,88 @@
 </div>
 
 <script>
+  // Keep browser Back/Forward navigation inside the single-page practice flow.
+  const APP_HISTORY_MARKER = "testbankApp";
+  let appHistoryInitialized = false;
+
+  function initializeAppHistory() {
+    if (appHistoryInitialized) return;
+    const currentState = history.state && typeof history.state === "object" ? history.state : {};
+    history.replaceState({
+      ...currentState,
+      app: APP_HISTORY_MARKER,
+      screen: "subjects",
+      index: 0
+    }, "", location.href);
+    appHistoryInitialized = true;
+    window.addEventListener("popstate", handleAppPopState);
+  }
+
+  function navigateAppHistory(screen, replaceCurrent = false) {
+    if (!appHistoryInitialized) initializeAppHistory();
+    const currentState = history.state && typeof history.state === "object" ? history.state : {};
+    if (!replaceCurrent && currentState.app === APP_HISTORY_MARKER && currentState.screen === screen) return;
+
+    const currentIndex = Number.isFinite(Number(currentState.index)) ? Number(currentState.index) : 0;
+    const nextState = {
+      ...currentState,
+      app: APP_HISTORY_MARKER,
+      screen,
+      index: replaceCurrent ? currentIndex : currentIndex + 1
+    };
+    if (replaceCurrent) history.replaceState(nextState, "", location.href);
+    else history.pushState(nextState, "", location.href);
+  }
+
+  function navigateBackInApp(fallbackScreen) {
+    const currentState = history.state;
+    if (currentState && currentState.app === APP_HISTORY_MARKER && Number(currentState.index) > 0) {
+      history.back();
+      return;
+    }
+    restoreAppScreen(fallbackScreen);
+  }
+
+  function handleAppPopState(event) {
+    const state = event.state;
+    if (!state || state.app !== APP_HISTORY_MARKER) return;
+
+    if (testScreen && testScreen.style.display !== "none" && state.screen !== "test") {
+      saveAttemptProgress();
+    }
+    restoreAppScreen(state.screen);
+  }
+
+  function restoreAppScreen(screen) {
+    const adminScreen = document.getElementById("adminScreen");
+    [subjectScreen, chapterScreen, sectionScreen, testScreen,
+      document.getElementById("scorecardScreen"), adminScreen].forEach(element => {
+      if (element) element.style.display = "none";
+    });
+
+    if (screen === "subjects") {
+      subjectScreen.style.display = "block";
+      reviewingHistoricalAttempt = false;
+      returnToSubjectAfterAttempt = false;
+      renderAttemptHistory();
+    } else if (screen === "chapter") {
+      chapterScreen.style.display = "block";
+    } else if (screen === "section") {
+      sectionScreen.style.display = "block";
+      reviewingHistoricalAttempt = false;
+      returnToSubjectAfterAttempt = false;
+    } else if (screen === "test") {
+      testScreen.style.display = "block";
+    } else if (screen === "scorecard") {
+      document.getElementById("scorecardScreen").style.display = "flex";
+    } else if (screen === "admin") {
+      adminScreen.style.display = "block";
+    } else {
+      subjectScreen.style.display = "block";
+      renderAttemptHistory();
+    }
+  }
+
   window.onload = function() {
     setTimeout(() => {
       document.getElementById("pageLoader").style.display = "none";
@@ -1768,6 +1850,7 @@
 
   // Student practice is public; admin access is authenticated separately with Supabase Auth.
   function checkLoginStatus() {
+    initializeAppHistory();
     subjectScreen.style.display = "block";
     renderAttemptHistory();
   }
@@ -2009,6 +2092,7 @@
     document.getElementById("correct").innerText = String(correctCount);
     document.getElementById("wrong").innerText = String(wrongCount);
     testScreen.style.display = "block";
+    navigateAppHistory("test");
     showQuestion();
   }
 
@@ -2037,6 +2121,7 @@
     testScreen.style.display = "none";
     document.getElementById("correct").innerText = String(correctCount);
     document.getElementById("wrong").innerText = String(wrongCount);
+    navigateAppHistory("scorecard");
     showScorecard();
   }
 
@@ -2165,6 +2250,7 @@
     subjectScreen.style.display = "none";
     chapterScreen.style.display = "block";
     chapterButtons.innerHTML = html || '<div class="admin-empty">No active chapters available.</div>';
+    navigateAppHistory("chapter");
   }
 
   async function loadData(sub, ch) {
@@ -2217,6 +2303,7 @@
       chapterScreen.style.display = "none";
       sectionScreen.style.display = "block";
       createSections();
+      navigateAppHistory("section");
     } catch (err) {
       hideLoader();
       console.error("Question-bank load error:", err);
@@ -2294,6 +2381,7 @@
     sectionScreen.style.display = "none";
     document.getElementById("scorecardScreen").style.display = "none";
     testScreen.style.display = "block";
+    navigateAppHistory("test");
     showQuestion();
     saveAttemptProgress();
   }
@@ -2521,6 +2609,7 @@
 
     testScreen.style.display = "none";
     document.getElementById("scorecardScreen").style.display = "flex";
+    navigateAppHistory("scorecard", true);
   }
   
   function practiceWrongAnswers() {
@@ -2558,16 +2647,8 @@
   }
 
   function exitScorecard() {
-    document.getElementById("scorecardScreen").style.display = "none";
     document.getElementById("wrongAnalysis").style.display = "none";
-    if (reviewingHistoricalAttempt || returnToSubjectAfterAttempt) {
-      reviewingHistoricalAttempt = false;
-      returnToSubjectAfterAttempt = false;
-      subjectScreen.style.display = "block";
-      renderAttemptHistory();
-    } else {
-      sectionScreen.style.display = "block";
-    }
+    navigateBackInApp(reviewingHistoricalAttempt || returnToSubjectAfterAttempt ? "subjects" : "section");
   }
 
   function prevQuestion() {
@@ -2580,24 +2661,15 @@
   function exitTest() {
     // Leaving a test does not complete it; its progress remains resumable.
     saveAttemptProgress();
-    testScreen.style.display = "none";
-    if (returnToSubjectAfterAttempt) {
-      subjectScreen.style.display = "block";
-      renderAttemptHistory();
-    } else {
-      sectionScreen.style.display = "block";
-    }
+    navigateBackInApp(returnToSubjectAfterAttempt ? "subjects" : "section");
   }
 
   function goBackToSubjects() {
-    chapterScreen.style.display = "none";
-    subjectScreen.style.display = "block";
-    renderAttemptHistory();
+    navigateBackInApp("subjects");
   }
 
   function goBackToChapters() {
-    sectionScreen.style.display = "none";
-    chapterScreen.style.display = "block";
+    navigateBackInApp("chapter");
   }
 
   function updateUI() {
@@ -2628,6 +2700,7 @@
   }
 
   async function openAdminPanel() {
+    navigateAppHistory("admin");
     document.getElementById("adminScreen").style.display = "block";
     document.getElementById("adminLoginView").style.display = "flex";
     document.getElementById("adminDashboardView").style.display = "none";
@@ -2644,7 +2717,7 @@
   }
 
   function closeAdminPanel() {
-    document.getElementById("adminScreen").style.display = "none";
+    navigateBackInApp("subjects");
   }
 
   async function handleAdminLogin(e) {
