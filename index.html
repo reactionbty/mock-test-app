@@ -1292,6 +1292,46 @@
       .admin-content-row { grid-template-columns:1fr; }
       .admin-content-row > :nth-child(3), .admin-content-row > :nth-child(4) { justify-self:start; }
     }
+    
+    /* ===== LOCAL TEST HISTORY ===== */
+    .attempt-history-panel { display:flex; flex-direction:column; gap:14px; padding:0 20px 12px; }
+    .resume-attempt-card {
+      padding:18px; border:1px solid rgba(77,166,255,.32); border-radius:16px;
+      background:linear-gradient(135deg, rgba(77,166,255,.15), rgba(18,21,31,.98) 72%);
+    }
+    .resume-attempt-top, .attempts-section-heading, .recent-attempt-top, .recent-attempt-footer {
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+    }
+    .resume-attempt-label {
+      color:var(--primary); font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+    }
+    .resume-attempt-title { margin-top:7px; color:var(--text-primary); font-size:17px; font-weight:700; line-height:1.35; }
+    .resume-attempt-meta { margin-top:5px; color:var(--text-secondary); font-size:13px; }
+    .resume-attempt-progress { height:6px; margin-top:14px; border-radius:99px; overflow:hidden; background:rgba(255,255,255,.10); }
+    .resume-attempt-progress > span { display:block; height:100%; border-radius:inherit; background:var(--primary); }
+    .resume-attempt-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:15px; }
+    .attempts-section-heading h3 { color:var(--text-primary); font-size:15px; font-weight:700; }
+    .attempts-section-heading p { margin-top:3px; color:var(--text-muted); font-size:12px; }
+    .attempts-count {
+      flex-shrink:0; padding:4px 9px; border:1px solid var(--border); border-radius:99px;
+      color:var(--text-secondary); font-size:11px; font-weight:600;
+    }
+    .recent-attempts-list { display:flex; flex-direction:column; gap:9px; }
+    .recent-attempt-item { padding:13px 14px; border:1px solid var(--border); border-radius:13px; background:var(--bg-card); }
+    .recent-attempt-title { color:var(--text-primary); font-size:14px; font-weight:600; line-height:1.35; }
+    .recent-attempt-meta { margin-top:5px; color:var(--text-muted); font-size:12px; line-height:1.45; }
+    .recent-attempt-footer { margin-top:11px; }
+    .attempt-status { display:inline-flex; align-items:center; gap:5px; color:var(--text-secondary); font-size:11px; font-weight:600; }
+    .attempt-status::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--text-muted); }
+    .attempt-status.completed::before { background:var(--success); }
+    .attempt-status.in-progress::before { background:var(--primary); }
+    .attempt-action-btn {
+      padding:7px 11px; border:1px solid var(--border); border-radius:9px; background:var(--bg-card-hover);
+      color:var(--text-primary); font:inherit; font-size:12px; font-weight:600; cursor:pointer;
+    }
+    .attempt-action-btn.primary { border-color:transparent; background:var(--primary); color:#fff; }
+    .attempt-action-btn:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+
     </style>
 </head>
 
@@ -1349,6 +1389,19 @@
       <h2>Welcome Back</h2>
       <p>Select a subject to start practicing</p>
     </div>
+    <section id="attemptHistoryPanel" class="attempt-history-panel" style="display:none;" aria-label="Your test attempts">
+      <div id="resumeAttemptCard"></div>
+      <div id="recentAttemptsSection" class="recent-attempts-section" style="display:none;">
+        <div class="attempts-section-heading">
+          <div>
+            <h3>Recent attempts</h3>
+            <p>Your recent practice history on this device</p>
+          </div>
+          <span id="recentAttemptsCount" class="attempts-count"></span>
+        </div>
+        <div id="recentAttemptsList" class="recent-attempts-list"></div>
+      </div>
+    </section>
     <div id="subjectButtons" class="grid"></div>
     <button class="admin-launcher" onclick="openAdminPanel()">&#9881; Admin Panel</button>
   </div>
@@ -1800,6 +1853,13 @@
   let currentSubject = "";
   let currentChapter = "";
 
+  // Local test history is stored only in this browser/device.
+  const ATTEMPT_STORAGE_KEY = "testbank_attempt_history_v1";
+  const MAX_STORED_ATTEMPTS = 8;
+  let activeAttemptId = null;
+  let currentAttemptMeta = null;
+  let reviewingHistoricalAttempt = false;
+
   const loader = document.getElementById("loader");
   const subjectButtons = document.getElementById("subjectButtons");
   const chapterButtons = document.getElementById("chapterButtons");
@@ -1814,6 +1874,221 @@
   const count = document.getElementById("count");
   const correct = document.getElementById("correct");
   const wrong = document.getElementById("wrong");
+
+  function readAttemptHistory() {
+    try {
+      const raw = localStorage.getItem(ATTEMPT_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter(item =>
+        item && typeof item.id === "string" &&
+        Array.isArray(item.questions) &&
+        (item.status === "in_progress" || item.status === "completed")
+      ) : [];
+    } catch (error) {
+      console.warn("Could not read local test history:", error);
+      return [];
+    }
+  }
+
+  function writeAttemptHistory(attempt) {
+    try {
+      const attempts = readAttemptHistory().filter(item => item.id !== attempt.id);
+      attempts.push(attempt);
+      attempts.sort((a, b) => new Date(b.updatedAt || b.startedAt || 0) - new Date(a.updatedAt || a.startedAt || 0));
+      let limited = attempts.slice(0, MAX_STORED_ATTEMPTS);
+      while (limited.length) {
+        try {
+          localStorage.setItem(ATTEMPT_STORAGE_KEY, JSON.stringify(limited));
+          return true;
+        } catch (storageError) {
+          limited = limited.slice(0, limited.length - 1);
+        }
+      }
+      console.warn("Local test history could not be saved because browser storage is full.");
+      return false;
+    } catch (error) {
+      console.warn("Could not save local test history:", error);
+      return false;
+    }
+  }
+
+  function findStoredAttempt(id) {
+    return readAttemptHistory().find(item => item.id === id) || null;
+  }
+
+  function answeredCountForAttempt(attempt) {
+    return Object.values(attempt.answers || {}).filter(Boolean).length;
+  }
+
+  function formatAttemptDate(value) {
+    const date = new Date(value || "");
+    if (Number.isNaN(date.getTime())) return "Date unavailable";
+    return date.toLocaleString(undefined, {
+      day: "numeric", month: "short", hour: "numeric", minute: "2-digit"
+    });
+  }
+
+  function renderAttemptHistory() {
+    const panel = document.getElementById("attemptHistoryPanel");
+    const resumeBox = document.getElementById("resumeAttemptCard");
+    const recentSection = document.getElementById("recentAttemptsSection");
+    const recentList = document.getElementById("recentAttemptsList");
+    const countBadge = document.getElementById("recentAttemptsCount");
+    if (!panel || !resumeBox || !recentSection || !recentList || !countBadge) return;
+
+    const attempts = readAttemptHistory().sort((a, b) =>
+      new Date(b.updatedAt || b.startedAt || 0) - new Date(a.updatedAt || a.startedAt || 0)
+    );
+    const resumable = attempts.find(item => item.status === "in_progress") || null;
+
+    if (!attempts.length) {
+      panel.style.display = "none";
+      return;
+    }
+
+    panel.style.display = "flex";
+
+    if (resumable) {
+      const total = resumable.questions.length;
+      const answered = answeredCountForAttempt(resumable);
+      const progress = total ? Math.round((answered / total) * 100) : 0;
+      resumeBox.innerHTML =
+        '<div class="resume-attempt-card">' +
+          '<div class="resume-attempt-top">' +
+            '<span class="resume-attempt-label">Continue where you left off</span>' +
+            '<span class="attempt-status in-progress">In progress</span>' +
+          '</div>' +
+          '<div class="resume-attempt-title">' + escapeHtml(resumable.subject || "Practice") + ' · ' + escapeHtml(resumable.chapter || "Test") + '</div>' +
+          '<div class="resume-attempt-meta">' + escapeHtml(resumable.label || "Practice test") + ' · ' + answered + ' of ' + total + ' answered · Last saved ' + escapeHtml(formatAttemptDate(resumable.updatedAt || resumable.startedAt)) + '</div>' +
+          '<div class="resume-attempt-progress"><span style="width:' + progress + '%"></span></div>' +
+          '<div class="resume-attempt-actions">' +
+            '<span class="resume-attempt-meta">' + progress + '% answered</span>' +
+            '<button type="button" class="attempt-action-btn primary" onclick="resumeAttempt(\'' + escapeJs(resumable.id) + '\')">Continue test →</button>' +
+          '</div>' +
+        '</div>';
+    } else {
+      resumeBox.innerHTML = "";
+    }
+
+    const recent = attempts.filter(item => !resumable || item.id !== resumable.id).slice(0, 6);
+    recentSection.style.display = recent.length ? "block" : "none";
+    countBadge.innerText = String(recent.length);
+
+    recentList.innerHTML = recent.map(attempt => {
+      const total = attempt.questions.length;
+      const answered = answeredCountForAttempt(attempt);
+      const completed = attempt.status === "completed";
+      const details = completed
+        ? Number(attempt.correctCount || 0) + " correct · " + Number(attempt.wrongCount || 0) + " wrong · " +
+          Math.max(0, total - Number(attempt.correctCount || 0) - Number(attempt.wrongCount || 0)) + " skipped"
+        : answered + " of " + total + " answered · Not completed";
+      const action = completed
+        ? '<button type="button" class="attempt-action-btn" onclick="reviewAttempt(\'' + escapeJs(attempt.id) + '\')">View result</button>'
+        : '<button type="button" class="attempt-action-btn primary" onclick="resumeAttempt(\'' + escapeJs(attempt.id) + '\')">Resume</button>';
+      return '<article class="recent-attempt-item">' +
+        '<div class="recent-attempt-top">' +
+          '<div class="recent-attempt-title">' + escapeHtml(attempt.subject || "Practice") + ' · ' + escapeHtml(attempt.chapter || "Test") + '</div>' +
+          '<span class="attempt-status ' + (completed ? "completed" : "in-progress") + '">' + (completed ? "Completed" : "In progress") + '</span>' +
+        '</div>' +
+        '<div class="recent-attempt-meta">' + escapeHtml(attempt.label || "Practice test") + ' · ' + details + '<br>' +
+          escapeHtml(formatAttemptDate(completed ? attempt.completedAt : attempt.updatedAt)) + '</div>' +
+        '<div class="recent-attempt-footer"><span class="recent-attempt-meta">' + total + ' questions</span>' + action + '</div>' +
+      '</article>';
+    }).join("");
+  }
+
+  function saveAttemptProgress(status) {
+    if (!activeAttemptId || !filteredData.length) return;
+    const existing = findStoredAttempt(activeAttemptId);
+    const now = new Date().toISOString();
+    const attempt = {
+      id: activeAttemptId,
+      status: status || "in_progress",
+      subject: currentAttemptMeta?.subject || currentSubject || "Practice",
+      chapter: currentAttemptMeta?.chapter || currentChapter || "Test",
+      label: currentAttemptMeta?.label || "Practice test",
+      startedAt: currentAttemptMeta?.startedAt || existing?.startedAt || now,
+      updatedAt: now,
+      completedAt: status === "completed" ? now : (existing?.completedAt || null),
+      index,
+      answers: { ...answers },
+      correctCount,
+      wrongCount,
+      questions: filteredData
+    };
+    writeAttemptHistory(attempt);
+    renderAttemptHistory();
+  }
+
+  function createAttemptId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    return "attempt-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
+  }
+
+  function resumeAttempt(id) {
+    const attempt = findStoredAttempt(id);
+    if (!attempt || attempt.status !== "in_progress" || !attempt.questions.length) {
+      alert("This unfinished test could not be found on this device.");
+      renderAttemptHistory();
+      return;
+    }
+
+    filteredData = attempt.questions;
+    answers = attempt.answers && typeof attempt.answers === "object" ? attempt.answers : {};
+    index = Math.min(Math.max(Number(attempt.index) || 0, 0), filteredData.length - 1);
+    correctCount = Number(attempt.correctCount) || 0;
+    wrongCount = Number(attempt.wrongCount) || 0;
+    currentSubject = attempt.subject || "";
+    currentChapter = attempt.chapter || "";
+    activeAttemptId = attempt.id;
+    currentAttemptMeta = {
+      subject: attempt.subject || "",
+      chapter: attempt.chapter || "",
+      label: attempt.label || "Practice test",
+      startedAt: attempt.startedAt || new Date().toISOString()
+    };
+    reviewingHistoricalAttempt = false;
+
+    subjectScreen.style.display = "none";
+    chapterScreen.style.display = "none";
+    sectionScreen.style.display = "none";
+    document.getElementById("scorecardScreen").style.display = "none";
+    document.getElementById("wrongAnalysis").style.display = "none";
+    document.getElementById("correct").innerText = String(correctCount);
+    document.getElementById("wrong").innerText = String(wrongCount);
+    testScreen.style.display = "block";
+    showQuestion();
+  }
+
+  function reviewAttempt(id) {
+    const attempt = findStoredAttempt(id);
+    if (!attempt || attempt.status !== "completed" || !attempt.questions.length) {
+      alert("The saved result could not be found on this device.");
+      renderAttemptHistory();
+      return;
+    }
+
+    filteredData = attempt.questions;
+    answers = attempt.answers && typeof attempt.answers === "object" ? attempt.answers : {};
+    index = 0;
+    correctCount = Number(attempt.correctCount) || 0;
+    wrongCount = Number(attempt.wrongCount) || 0;
+    currentSubject = attempt.subject || "";
+    currentChapter = attempt.chapter || "";
+    activeAttemptId = null;
+    currentAttemptMeta = null;
+    reviewingHistoricalAttempt = true;
+
+    subjectScreen.style.display = "none";
+    chapterScreen.style.display = "none";
+    sectionScreen.style.display = "none";
+    testScreen.style.display = "none";
+    document.getElementById("correct").innerText = String(correctCount);
+    document.getElementById("wrong").innerText = String(wrongCount);
+    showScorecard();
+  }
 
   function showLoader() {
     loader.style.display = "flex";
@@ -1918,6 +2193,7 @@
         </div>`;
     });
     subjectButtons.innerHTML = html || '<div class="admin-empty">No active subjects available.</div>';
+    renderAttemptHistory();
   }
 
   function loadChapters(sub) {
@@ -2030,7 +2306,7 @@
     return array;
   }
 
-  function prepareTestQuestions(questionList) {
+  function prepareTestQuestions(questionList, attemptMeta = {}) {
     filteredData = shuffleArray([...questionList]);
 
     filteredData.forEach(q => {
@@ -2052,6 +2328,14 @@
     correctCount = 0;
     wrongCount = 0;
     answers = {};
+    activeAttemptId = createAttemptId();
+    currentAttemptMeta = {
+      subject: attemptMeta.subject || currentSubject || "Practice",
+      chapter: attemptMeta.chapter || currentChapter || "Test",
+      label: attemptMeta.label || "Practice test",
+      startedAt: new Date().toISOString()
+    };
+    reviewingHistoricalAttempt = false;
 
     document.getElementById("correct").innerText = "0";
     document.getElementById("wrong").innerText = "0";
@@ -2061,12 +2345,17 @@
     document.getElementById("scorecardScreen").style.display = "none";
     testScreen.style.display = "block";
     showQuestion();
+    saveAttemptProgress();
   }
 
   function startTest(sec) {
     const start = (sec - 1) * QUESTIONS_PER_SECTION;
     const sectionData = data.slice(start, start + QUESTIONS_PER_SECTION);
-    prepareTestQuestions(sectionData);
+    prepareTestQuestions(sectionData, {
+      subject: currentSubject,
+      chapter: currentChapter,
+      label: "Section " + sec
+    });
   }
 
   function showQuestion() {
@@ -2117,6 +2406,7 @@
     } else {
       nextFinishBtn.innerHTML = "Next &#8594;";
     }
+    saveAttemptProgress();
   }
 
   function select(opt) {
@@ -2148,6 +2438,7 @@
 
     locked = true;
     updateUI();
+    saveAttemptProgress();
   }
 
   function nextQuestion() {
@@ -2243,7 +2534,7 @@
     const correctVal = parseInt(document.getElementById("correct").innerText) || 0;
     const wrongVal = parseInt(document.getElementById("wrong").innerText) || 0;
     const skipped = total - correctVal - wrongVal;
-    const percent = Math.round((correctVal / total) * 100);
+    const percent = total ? Math.round((correctVal / total) * 100) : 0;
     
     let grade, gradeColor;
     if (percent >= 90) {
@@ -2270,7 +2561,13 @@
     document.getElementById("scorecardTotal").innerText = total;
     document.getElementById("scorecardAnswered").innerText = (correctVal + wrongVal) + " / " + total;
     renderWrongAnswers();
-    
+
+    if (activeAttemptId) {
+      saveAttemptProgress("completed");
+      activeAttemptId = null;
+      renderAttemptHistory();
+    }
+
     testScreen.style.display = "none";
     document.getElementById("scorecardScreen").style.display = "flex";
   }
@@ -2290,17 +2587,31 @@
       return;
     }
 
-    prepareTestQuestions(wrongQuestions);
+    prepareTestQuestions(wrongQuestions, {
+      subject: currentAttemptMeta?.subject || currentSubject,
+      chapter: currentAttemptMeta?.chapter || currentChapter,
+      label: "Wrong answers practice"
+    });
   }
 
   function retryTest() {
-    prepareTestQuestions(filteredData);
+    prepareTestQuestions(filteredData, {
+      subject: currentAttemptMeta?.subject || currentSubject,
+      chapter: currentAttemptMeta?.chapter || currentChapter,
+      label: "Retry"
+    });
   }
-  
+
   function exitScorecard() {
     document.getElementById("scorecardScreen").style.display = "none";
     document.getElementById("wrongAnalysis").style.display = "none";
-    sectionScreen.style.display = "block";
+    if (reviewingHistoricalAttempt) {
+      reviewingHistoricalAttempt = false;
+      subjectScreen.style.display = "block";
+      renderAttemptHistory();
+    } else {
+      sectionScreen.style.display = "block";
+    }
   }
 
   function prevQuestion() {
@@ -2311,6 +2622,8 @@
   }
 
   function exitTest() {
+    // Leaving a test does not complete it; its progress remains resumable.
+    saveAttemptProgress();
     testScreen.style.display = "none";
     sectionScreen.style.display = "block";
   }
@@ -3027,6 +3340,11 @@
   }
 
   loadSubjects();
+
+  window.addEventListener("pagehide", () => saveAttemptProgress());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") saveAttemptProgress();
+  });
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
