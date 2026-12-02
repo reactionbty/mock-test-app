@@ -1715,14 +1715,14 @@
       <div id="adminChapterFields" class="admin-form-grid" style="display:none;">
         <div class="admin-form-group full"><label class="admin-form-label">Parent Subject</label><select id="adminChapterSubject" class="admin-select" required></select></div>
         <div class="admin-form-group"><label class="admin-form-label">Chapter Name</label><input id="adminChapterName" class="admin-input" required></div>
-        <div class="admin-form-group"><label class="admin-form-label">Slug</label><input id="adminChapterSlug" class="admin-input" required></div>
+        <div class="admin-form-group"><label class="admin-form-label">Slug <span style="color:var(--text-muted);font-weight:400;">(optional — generated from chapter name)</span></label><input id="adminChapterSlug" class="admin-input" placeholder="Auto-generated from chapter name"></div>
         <div class="admin-form-group full"><label class="admin-form-label">Description</label><input id="adminChapterDescription" class="admin-input"></div>
         <div class="admin-form-group"><label class="admin-form-label">Sort Order</label><input id="adminChapterSort" class="admin-input" type="number" value="0"></div>
         <div class="admin-form-group"><label class="admin-form-label">Status</label><select id="adminChapterActive" class="admin-select"><option value="true">Active</option><option value="false">Inactive</option></select></div>
       </div>
       <div class="admin-modal-actions">
         <button type="button" class="admin-btn" onclick="closeContentEditor()">Cancel</button>
-        <button type="submit" class="admin-btn primary">Save</button>
+        <button type="submit" class="admin-btn primary" id="adminContentSaveBtn">Save</button>
       </div>
     </form>
   </div>
@@ -2864,75 +2864,165 @@
     } catch (err) { alert("Could not delete the question.\n\n" + err.message); }
   }
 
+  function setContentEditorSection(sectionId, enabled) {
+    const section = document.getElementById(sectionId);
+    section.style.display = enabled ? "grid" : "none";
+    section.setAttribute("aria-hidden", String(!enabled));
+
+    // Disable hidden controls so their required attributes cannot block the active form.
+    section.querySelectorAll("input, select, textarea, button").forEach(control => {
+      control.disabled = !enabled;
+    });
+  }
+
   function openContentEditor(type, id, subjectId) {
+    if (type === "chapter" && !adminSubjects.length) {
+      alert("Create a subject first, then add chapters to it.");
+      return;
+    }
+
     editingContentId = id || null;
     document.getElementById("adminContentType").value = type;
     document.getElementById("adminContentId").value = id || "";
     document.getElementById("adminContentSubjectId").value = subjectId || "";
-    document.getElementById("adminContentModal").style.display = "flex";
-    document.getElementById("adminSubjectFields").style.display = type === "subject" ? "grid" : "none";
-    document.getElementById("adminChapterFields").style.display = type === "chapter" ? "grid" : "none";
+
+    setContentEditorSection("adminSubjectFields", type === "subject");
+    setContentEditorSection("adminChapterFields", type === "chapter");
+
     document.getElementById("adminContentModalTitle").innerText = (id ? "Edit " : "Add ") + (type === "subject" ? "Subject" : "Chapter");
     document.getElementById("adminContentModalSubtitle").innerText = type === "subject" ? "Manage a subject in the practice hierarchy." : "Manage a chapter inside a subject.";
-    document.getElementById("adminChapterSubject").innerHTML = adminSubjects.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("");
+    document.getElementById("adminChapterSubject").innerHTML = adminSubjects.map(s =>
+      '<option value="' + s.id + '">' + escapeHtml(s.name) + '</option>'
+    ).join("");
+
     if (type === "subject") {
       const item = id ? adminSubjects.find(s => s.id === id) : null;
       document.getElementById("adminSubjectName").value = item?.name || "";
       document.getElementById("adminSubjectIcon").value = item?.icon || "";
       document.getElementById("adminSubjectDescription").value = item?.description || "";
       document.getElementById("adminSubjectSort").value = item?.sort_order ?? 0;
-      document.getElementById("adminSubjectActive").value = item?.active ? "true" : "false";
-    } else {
+      // New subjects must be active so they appear in the student practice area.
+      document.getElementById("adminSubjectActive").value = item ? String(item.active) : "true";
+    } else if (type === "chapter") {
       const item = id ? adminChapters.find(c => c.id === id) : null;
       document.getElementById("adminChapterSubject").value = item?.subject_id || subjectId || adminSubjects[0]?.id || "";
       document.getElementById("adminChapterName").value = item?.name || "";
       document.getElementById("adminChapterSlug").value = item?.slug || "";
       document.getElementById("adminChapterDescription").value = item?.description || "";
       document.getElementById("adminChapterSort").value = item?.sort_order ?? 0;
-      document.getElementById("adminChapterActive").value = item?.active ? "true" : "false";
+      // New chapters must be active so they appear in the student practice area.
+      document.getElementById("adminChapterActive").value = item ? String(item.active) : "true";
+    } else {
+      alert("Unknown content type.");
+      return;
+    }
+
+    const saveButton = document.getElementById("adminContentSaveBtn");
+    if (saveButton) {
+      saveButton.disabled = false;
+      saveButton.innerText = "Save";
+    }
+    document.getElementById("adminContentModal").style.display = "flex";
+  }
+
+  function closeContentEditor() {
+    document.getElementById("adminContentModal").style.display = "none";
+    editingContentId = null;
+    const saveButton = document.getElementById("adminContentSaveBtn");
+    if (saveButton) {
+      saveButton.disabled = false;
+      saveButton.innerText = "Save";
     }
   }
 
-  function closeContentEditor() { document.getElementById("adminContentModal").style.display = "none"; editingContentId = null; }
-
   function slugify(value) {
-    return String(value || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return String(value ?? "")
+      .normalize("NFKC")
+      .trim()
+      .toLocaleLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .replace(/^-+|-+$/g, "");
   }
 
   async function saveContentItem(e) {
     e.preventDefault();
     const type = document.getElementById("adminContentType").value;
+    const recordId = editingContentId;
+    const saveButton = document.getElementById("adminContentSaveBtn");
+
+    if (saveButton) {
+      saveButton.disabled = true;
+      saveButton.innerText = "Saving...";
+    }
+
     try {
-      let result;
+      let table;
+      let payload;
+
       if (type === "subject") {
         const name = document.getElementById("adminSubjectName").value.trim();
-        const payload = {
+        const slug = slugify(name);
+        if (!name) throw new Error("Enter a subject name.");
+        if (!slug) throw new Error("Could not generate a subject slug. Try another name.");
+
+        table = "content_subjects";
+        payload = {
           name,
-          slug: slugify(name),
+          slug,
           description: document.getElementById("adminSubjectDescription").value.trim() || null,
           icon: document.getElementById("adminSubjectIcon").value.trim() || null,
           sort_order: Number(document.getElementById("adminSubjectSort").value || 0),
           active: document.getElementById("adminSubjectActive").value === "true"
         };
-        result = editingContentId ? await adminSupabase.from("content_subjects").update(payload).eq("id", editingContentId) : await adminSupabase.from("content_subjects").insert(payload);
-      } else {
+      } else if (type === "chapter") {
+        const parentSubjectId = document.getElementById("adminChapterSubject").value;
         const name = document.getElementById("adminChapterName").value.trim();
-        const payload = {
-          subject_id: document.getElementById("adminChapterSubject").value,
+        const customSlug = document.getElementById("adminChapterSlug").value.trim();
+        const slug = customSlug ? slugify(customSlug) : slugify(name);
+
+        if (!parentSubjectId) throw new Error("Choose a parent subject.");
+        if (!name) throw new Error("Enter a chapter name.");
+        if (!slug) throw new Error("Could not generate a chapter slug. Enter a slug or try another name.");
+
+        table = "content_chapters";
+        payload = {
+          subject_id: parentSubjectId,
           name,
-          slug: document.getElementById("adminChapterSlug").value.trim() || slugify(name),
+          slug,
           description: document.getElementById("adminChapterDescription").value.trim() || null,
           sort_order: Number(document.getElementById("adminChapterSort").value || 0),
           active: document.getElementById("adminChapterActive").value === "true"
         };
-        result = editingContentId ? await adminSupabase.from("content_chapters").update(payload).eq("id", editingContentId) : await adminSupabase.from("content_chapters").insert(payload);
+      } else {
+        throw new Error("Unknown content type. Close this dialog and try again.");
       }
-      if (result.error) throw result.error;
+
+      const query = recordId
+        ? adminSupabase.from(table).update(payload).eq("id", recordId)
+        : adminSupabase.from(table).insert(payload);
+      const { error } = await query;
+      if (error) throw error;
+
       closeContentEditor();
-      await loadAdminContent(); await loadAdminStats(); await loadAdminQuestions(); await loadSubjects();
+      await loadAdminContent();
+      await loadAdminStats();
+      if (adminQuestionListVisible) await loadAdminQuestions();
+      await loadSubjects();
     } catch (err) {
       console.error("Save content error:", err);
-      alert("Could not save this item.\n\n" + (err.message || err));
+      const message = err?.message || "Unknown error";
+      if (/duplicate key|unique constraint/i.test(message)) {
+        alert("This name or slug is already in use. Please choose a different name or slug.");
+      } else if (/row-level security|permission denied|not authorized/i.test(message)) {
+        alert("Supabase blocked this change. Please sign in with an authorized admin account and try again.");
+      } else {
+        alert("Could not save this item.\n\n" + message);
+      }
+    } finally {
+      if (saveButton) {
+        saveButton.disabled = false;
+        saveButton.innerText = "Save";
+      }
     }
   }
 
