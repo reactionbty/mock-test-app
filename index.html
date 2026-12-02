@@ -2592,19 +2592,23 @@
       return;
     }
 
+    const returnHomeAfterPractice = reviewingHistoricalAttempt || returnToSubjectAfterAttempt;
     prepareTestQuestions(wrongQuestions, {
       subject: currentAttemptMeta?.subject || currentSubject,
       chapter: currentAttemptMeta?.chapter || currentChapter,
       label: "Wrong answers practice"
     });
+    returnToSubjectAfterAttempt = returnHomeAfterPractice;
   }
 
   function retryTest() {
+    const returnHomeAfterRetry = reviewingHistoricalAttempt || returnToSubjectAfterAttempt;
     prepareTestQuestions(filteredData, {
       subject: currentAttemptMeta?.subject || currentSubject,
       chapter: currentAttemptMeta?.chapter || currentChapter,
       label: "Retry"
     });
+    returnToSubjectAfterAttempt = returnHomeAfterRetry;
   }
 
   function exitScorecard() {
