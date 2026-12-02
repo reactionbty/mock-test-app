@@ -1973,7 +1973,9 @@
       resumeBox.innerHTML = "";
     }
 
-    const recent = attempts.filter(item => !resumable || item.id !== resumable.id).slice(0, 6);
+    const recent = attempts
+      .filter(item => !resumable || item.id !== resumable.id)
+      .slice(0, MAX_STORED_ATTEMPTS - (resumable ? 1 : 0));
     recentSection.style.display = recent.length ? "block" : "none";
     countBadge.innerText = String(recent.length);
 
