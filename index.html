@@ -6,6 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <link rel="manifest" href="manifest.json">
   <meta name="description" content="Practice and ace your exams with Testbank">
+  <meta name="theme-color" content="#0a0c14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Testbank">
+  <meta name="apple-touch-icon" href="icon-192.svg">
   
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234da6ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2L3 14h9l-1 8 10-12h-9l1-8z'/%3E%3C/svg%3E">
@@ -152,6 +157,26 @@
       color: var(--text-secondary);
       font-size: 15px;
     }
+
+    .install-app-btn {
+      display:none;
+      align-items:center;
+      justify-content:center;
+      gap:8px;
+      margin-top:14px;
+      padding:10px 14px;
+      border:1px solid rgba(77,166,255,.35);
+      border-radius:10px;
+      background:var(--primary-dim);
+      color:var(--primary);
+      font:inherit;
+      font-size:13px;
+      font-weight:700;
+      cursor:pointer;
+    }
+    .install-app-btn.visible { display:inline-flex; }
+    .install-app-btn:active { transform:scale(.98); }
+    .install-app-btn svg { width:17px; height:17px; }
 
     .grid {
       padding: 8px 20px 120px;
@@ -1372,6 +1397,13 @@
       <div class="header-icon">&#128075;</div>
       <h2>Welcome Back</h2>
       <p>Select a subject to start practicing</p>
+      <button id="installAppButton" class="install-app-btn" type="button" onclick="installApp()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v12m0 0 4-4m-4 4-4-4"/>
+          <path d="M5 17v3h14v-3"/>
+        </svg>
+        <span>Install Testbank App</span>
+      </button>
     </div>
     <section id="attemptHistoryPanel" class="attempt-history-panel" style="display:none;" aria-label="Your test attempts">
       <div id="resumeAttemptCard"></div>
@@ -3473,11 +3505,62 @@
     if (document.visibilityState === "hidden") saveAttemptProgress();
   });
 
+  // PWA installation support (Android Chrome/Edge and iOS Add to Home Screen).
+  let deferredInstallPrompt = null;
+  const installAppButton = document.getElementById("installAppButton");
+  const isIosDevice = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isRunningInstalled = window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+
+  function showInstallButton(label) {
+    if (!installAppButton || isRunningInstalled) return;
+    const labelNode = installAppButton.querySelector("span");
+    if (labelNode) labelNode.textContent = label;
+    installAppButton.classList.add("visible");
+  }
+
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    showInstallButton("Install Testbank App");
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    if (installAppButton) installAppButton.classList.remove("visible");
+  });
+
+  async function installApp() {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      if (installAppButton) installAppButton.classList.remove("visible");
+      return;
+    }
+
+    if (isIosDevice && !isRunningInstalled) {
+      alert('To install Testbank on iPhone/iPad:\n1. Tap the Share button in Safari.\n2. Choose "Add to Home Screen".\n3. Tap "Add".');
+      return;
+    }
+
+    if (!isRunningInstalled) {
+      alert('To install Testbank, open this website in Chrome, tap the browser menu (⋮), then choose "Install app" or "Add to Home screen".');
+    }
+  }
+
+  if (isIosDevice && !isRunningInstalled) {
+    showInstallButton("Add Testbank to Home Screen");
+  }
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js')
-        .then(reg => console.log("Service Worker registered"))
-        .catch(err => console.log("SW error", err));
+      navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+        .then(reg => {
+          console.log("Testbank service worker registered");
+          reg.update().catch(() => {});
+        })
+        .catch(err => console.log("PWA service worker error", err));
     });
   }
 </script>
