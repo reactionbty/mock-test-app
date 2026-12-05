@@ -2967,7 +2967,10 @@
           <div class="admin-content-row" style="margin-left:18px; background:rgba(77,166,255,.025);">
             <div class="admin-content-main"><div class="admin-content-name">↳ ${escapeHtml(ch.name)}</div><div class="admin-content-meta">${escapeHtml(ch.slug)} · ${ch.active ? 'Active' : 'Inactive'}</div></div>
             <div class="admin-chapter-count"></div>
-            <div class="admin-actions"><button class="admin-btn small" onclick="openContentEditor('chapter','${ch.id}','${sub.id}')">Edit</button></div>
+            <div class="admin-actions">
+              <button class="admin-btn small" onclick="openContentEditor('chapter','${ch.id}','${sub.id}')">Edit</button>
+              <button class="admin-btn small danger" onclick="deleteChapterQuestions('${ch.id}')">Delete All Questions</button>
+            </div>
             <span class="admin-status ${ch.active ? 'active' : 'inactive'}">${ch.active ? 'ACTIVE' : 'INACTIVE'}</span>
           </div>`).join("") : ''}`;
     }).join("");
@@ -3334,6 +3337,52 @@
       if (error) throw error;
       await loadAdminStats(); await loadAdminQuestions(); await loadSubjects();
     } catch (err) { alert("Could not delete the question.\n\n" + err.message); }
+  }
+
+  async function deleteChapterQuestions(chapterId) {
+    const chapter = adminChapters.find(ch => ch.id === chapterId);
+    if (!chapter) { alert("Chapter not found. Refresh the admin panel and try again."); return; }
+
+    try {
+      const { count, error: countError } = await adminSupabase
+        .from("question_bank")
+        .select("id", { count: "exact", head: true })
+        .eq("chapter_id", chapterId);
+      if (countError) throw countError;
+
+      const total = Number(count) || 0;
+      if (!total) { alert("This chapter has no questions to delete."); return; }
+
+      const confirmed = confirm(
+        "PERMANENTLY DELETE ALL QUESTIONS?\n\nChapter: " + chapter.name +
+        "\nQuestions to delete: " + total +
+        "\n\nThis cannot be undone. The chapter itself will remain."
+      );
+      if (!confirmed) return;
+
+      const typed = prompt('To confirm, type DELETE ' + total);
+      if (typed !== "DELETE " + total) {
+        if (typed !== null) alert("Confirmation did not match. No questions were deleted.");
+        return;
+      }
+
+      showLoader();
+      const { error } = await adminSupabase
+        .from("question_bank")
+        .delete()
+        .eq("chapter_id", chapterId);
+      if (error) throw error;
+
+      await loadAdminStats();
+      await loadAdminQuestions();
+      await loadSubjects();
+      alert("Deleted " + total + " question(s) from " + chapter.name + ". The chapter remains.");
+    } catch (err) {
+      console.error("Bulk chapter question deletion error:", err);
+      alert("Could not delete chapter questions.\\n\\n" + (err.message || err));
+    } finally {
+      hideLoader();
+    }
   }
 
   function setContentEditorSection(sectionId, enabled) {
