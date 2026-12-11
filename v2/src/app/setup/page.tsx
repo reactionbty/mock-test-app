@@ -1,0 +1,2 @@
+import {PageHeader,Notice,ActionLink} from "../../components/ui";
+export default function Setup(){return <><PageHeader eyebrow="Development configuration" title="Connect Testbank to Supabase"/><Notice>The authentication environment is not configured. Copy .env.example to .env.local, supply the development project URL and publishable key, and follow docs/database-setup.md. Do not use production until security checks pass.</Notice><div className="section"><ActionLink href="/">Back to overview</ActionLink></div></>}
