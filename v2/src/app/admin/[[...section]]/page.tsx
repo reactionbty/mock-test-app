@@ -1,0 +1,5 @@
+import Link from "next/link";
+import {notFound} from "next/navigation";
+import {Workspace} from "../../../components/workspace";
+const pages:Record<string,string>={questions:"Question bank",content:"Content management",settings:"Admin settings"};
+export default async function Admin({params}:{params:Promise<{section?:string[]}>}){const {section}=await params;const key=section?.join("/")||"";if(key&&!pages[key])notFound();return <Workspace><div className="eyebrow">Administration · design preview</div><h1 className="heading">{pages[key]||"Admin overview"}</h1><p className="muted">This preview has no database access or administrative privileges.</p>{!key?<div className="gridcards">{Object.entries(pages).map(([id,title])=><Link className="panel panel-link" key={id} href={"/admin/"+id}><h2>{title}</h2><p className="muted">Open workspace preview</p></Link>)}</div>:<section className="panel section"><h2>Available in Step 03</h2><p className="muted">Management actions are intentionally unavailable until secure authentication and database policies are implemented.</p></section>}</Workspace>}
