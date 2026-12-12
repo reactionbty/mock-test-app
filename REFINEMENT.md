@@ -7,3 +7,6 @@ This branch extends the original root application. No build step or framework mi
 - No new questions or database writes performed by development.
 - Next: student authentication with isolated session storage, audit actual existing RLS before cloud progress or admin changes, improve question management and add secure timed CBT through trusted database functions. Do not expose exam answer keys via public practice endpoints.
 - Verification: source transformations and GitHub commit only; test browser at 320/390/768/1440px, theme after reload, all navigation, question shuffle/review/resume, admin CRUD in staging and PWA update before merging.
+
+## Release 2
+Device-local recent completed-attempt metrics, subject/chapter search, chapter context, responsive two-column desktop practice workspace, explicit unanswered-question confirmation, admin section navigation and back-to-study button. No schema changes. Browser testing remains required.
