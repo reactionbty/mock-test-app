@@ -10,3 +10,6 @@ This branch extends the original root application. No build step or framework mi
 
 ## Release 2
 Device-local recent completed-attempt metrics, subject/chapter search, chapter context, responsive two-column desktop practice workspace, explicit unanswered-question confirmation, admin section navigation and back-to-study button. No schema changes. Browser testing remains required.
+
+## Release 3
+Reference CBT features adapted to live chapter data: configurable practice/timed mocks, deadline persistence, option clearing, explicit check, review marks, local saved question snapshots, full result review filters and compact editorial UI. Timed mock scoring +2/−0.5 is local simulation only; legacy practice API exposes answer keys. No shift data invented, no source bank uploaded, no DB changes. Live testing pending.

@@ -1393,7 +1393,7 @@
 
 <div class="app-container">
   <header class="study-topbar">
-    <div class="study-brand"><span class="study-mark" aria-hidden="true">T</span><span>Testbank<small>Study workspace</small></span></div>
+    <div class="study-brand"><span class="study-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span><span>Testbank</span></div>
     <div class="study-tools"><button type="button" id="appearanceButton" class="study-tool" aria-label="Switch colour theme">Light mode</button><button type="button" class="study-tool" onclick="openAdminPanel()">Admin</button></div>
   </header>
 
@@ -1401,9 +1401,8 @@
   <div id="subjectScreen" class="screen" style="display:none;">
     <div class="header">
       <div class="header-icon">&#128075;</div>
-      <span class="study-kicker">YOUR STUDY SPACE</span>
-      <h2>Ready to practise?</h2>
-      <p>Choose a subject and build confidence, one practice set at a time.</p>
+      <h2>Practice</h2>
+      <p>Choose a subject, continue a test or revisit saved questions.</p>
       <button id="installAppButton" class="install-app-btn" type="button" onclick="installApp()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 3v12m0 0 4-4m-4 4-4-4"/>
@@ -1412,6 +1411,7 @@
         <span>Install Testbank App</span>
       </button>
     </div>
+    <div class="study-quick"><button type="button" class="study-tool" onclick="startSavedQuestions()">Saved questions <span id="savedCount">0</span></button></div>
     <section class="study-stats" aria-label="Recent activity on this device">
       <div><small>Completed tests</small><strong id="studyCompleted">0</strong></div>
       <div><small>Questions answered</small><strong id="studyAnswered">0</strong></div>
@@ -1466,7 +1466,7 @@
       <span class="study-kicker" id="setContext">CHAPTER</span><h2>Practice Sets</h2>
       <p id="setDescription">Choose a practice set.</p>
     </div>
-    <div id="sectionButtons" class="grid"></div>
+    <div class="set-tools"><button type="button" class="study-tool" onclick="openTestSetup(0)">Build a custom test</button></div><div id="sectionButtons" class="grid"></div>
     <div class="bottom">
       <button class="btn-back" onclick="goBackToChapters()">&#8592; Back to Chapters</button>
     </div>
@@ -1475,8 +1475,9 @@
   <!-- TEST SCREEN -->
   <div id="testScreen" class="screen" style="display:none;">
     <div class="test-header">
-      <div class="practice-context"><span class="study-kicker">PRACTICE MODE</span><strong id="practiceContext">Practice</strong></div>
-      <div class="stat-group">
+      <div class="practice-context"><span class="study-kicker" id="assessmentMode">PRACTICE</span><strong id="practiceContext">Practice</strong></div>
+      <div id="assessmentClock" class="assessment-clock" hidden aria-label="Time remaining">00:00</div>
+      <div class="stat-group" id="livePracticeStats">
         <div class="stat-item">
           <div class="stat-icon wrong">&#10005;</div>
           <span id="wrong" class="stat-count">0</span>
@@ -1502,10 +1503,10 @@
       <span id="count" class="question-number">1/50</span>
     </div>
 
-    <div class="practice-workspace"><div class="practice-main"><div id="question" class="question"></div>
+    <div class="practice-workspace"><div class="practice-main"><div class="question-tools"><span id="questionPosition">Question 1</span><button type="button" id="saveQuestionBtn" class="study-tool" onclick="toggleSavedQuestion()">Save question</button></div><div id="question" class="question"></div>
     <div id="options" class="options-container"></div>
-    <section id="practiceExplanation" class="practice-explanation" hidden aria-live="polite"></section>
-    </div><aside class="practice-side"><details class="practice-palette" id="practiceNavigator"><summary>Question navigator <span id="paletteSummary"></span></summary><div id="practicePalette" class="palette-grid"></div><p class="study-note">Green: answered. Outline: current question.</p></details></aside></div>
+    <div class="question-actions"><button type="button" class="study-tool" id="checkAnswerBtn" onclick="checkPracticeAnswer()">Check answer</button><button type="button" class="study-tool" id="clearAnswerBtn" onclick="clearCurrentAnswer()">Clear answer</button><button type="button" class="study-tool" id="markAnswerBtn" onclick="toggleReviewMark()">Mark for review</button></div><section id="practiceExplanation" class="practice-explanation" hidden aria-live="polite"></section>
+    </div><aside class="practice-side"><details class="practice-palette" id="practiceNavigator"><summary>Question navigator <span id="paletteSummary"></span></summary><div id="practicePalette" class="palette-grid"></div><p class="study-note">Green: answered · Purple line: marked · Outline: current</p></details><button type="button" class="study-tool finish-button" onclick="submitAssessment()">Finish test</button></aside></div>
 
     <div class="bottom">
       <button class="btn-secondary" onclick="prevQuestion()">&#8592; Prev</button>
@@ -1597,6 +1598,7 @@
         </button>
       </div>
 
+      <section class="result-review" id="fullReview"><h2>Answer review</h2><label class="catalogue-search"><span>Filter questions</span><select id="reviewStatus" onchange="renderFullReview()"><option value="all">All questions</option><option value="wrong">Incorrect</option><option value="skipped">Unanswered</option><option value="correct">Correct</option></select></label><div id="fullReviewList"></div></section>
       <section id="wrongAnalysis" class="wrong-analysis" style="display:none;" aria-labelledby="wrongAnalysisTitle">
         <div class="wrong-analysis-header">
           <h2 id="wrongAnalysisTitle" class="wrong-analysis-title">Wrong Answers</h2>
@@ -1827,6 +1829,7 @@
 </div>
 
 <!-- LOADER OVERLAY -->
+<dialog id="testSetupDialog" class="setup-dialog"><form id="testSetupForm"><div class="setup-head"><div><h2 id="setupTitle">Start a test</h2><p id="setupAvailable"></p></div><button type="button" class="study-tool" onclick="document.getElementById('testSetupDialog').close()" aria-label="Close setup">Close</button></div><label class="catalogue-search">Mode<select id="setupMode"><option value="practice">Practice · untimed</option><option value="exam">Timed mock</option></select></label><label class="catalogue-search">Questions<input id="setupCount" type="number" min="1" required></label><label class="catalogue-search" id="setupTimeField" hidden>Time limit (minutes)<input id="setupMinutes" type="number" min="1" max="180" value="20"></label><label class="setup-check"><input id="setupShuffle" type="checkbox" checked> Shuffle questions</label><p class="study-note" id="setupModeNote">Check answers individually, without a timer.</p><button class="study-tool setup-start" type="submit">Start</button></form></dialog>
 <div id="loader">
   <div class="spinner"></div>
 </div>
@@ -1905,8 +1908,7 @@
       reviewingHistoricalAttempt = false;
       returnToSubjectAfterAttempt = false;
     } else if (screen === "test") {
-      testScreen.style.display = "block";
-      if (activeAttemptId && filteredData.length) setActiveTestMarker(activeAttemptId);
+      if(activeAttemptId&&filteredData.length){testScreen.style.display="block";setActiveTestMarker(activeAttemptId);showQuestion();}else{subjectScreen.style.display="block";renderAttemptHistory();}
     } else if (screen === "scorecard") {
       document.getElementById("scorecardScreen").style.display = "flex";
     } else if (screen === "admin") {
@@ -1978,6 +1980,7 @@
   let recentAttemptsExpanded = false;
   let activeAttemptId = null;
   let currentAttemptMeta = null;
+  let assessmentMode="practice", deadline=null, checked={}, marked={}, visited={}, setupPool=[], setupMeta={};
   let reviewingHistoricalAttempt = false;
   let returnToSubjectAfterAttempt = false;
 
@@ -2073,6 +2076,7 @@
 
   function renderAttemptHistory() {
     renderLocalStudyStats();
+    document.getElementById("savedCount").textContent=String(readSavedQuestions().length);
     const panel = document.getElementById("attemptHistoryPanel");
     const resumeBox = document.getElementById("resumeAttemptCard");
     const recentSection = document.getElementById("recentAttemptsSection");
@@ -2185,6 +2189,7 @@
       answers: { ...answers },
       correctCount,
       wrongCount,
+      mode: assessmentMode, deadline, checked: {...checked}, marked: {...marked}, visited: {...visited},
       questions: filteredData
     };
     writeAttemptHistory(attempt);
@@ -2208,6 +2213,7 @@
 
     filteredData = attempt.questions;
     answers = attempt.answers && typeof attempt.answers === "object" ? attempt.answers : {};
+    restoreAssessmentMeta(attempt);
     index = Math.min(Math.max(Number(attempt.index) || 0, 0), filteredData.length - 1);
     correctCount = Number(attempt.correctCount) || 0;
     wrongCount = Number(attempt.wrongCount) || 0;
@@ -2246,6 +2252,7 @@
 
     filteredData = attempt.questions;
     answers = attempt.answers && typeof attempt.answers === "object" ? attempt.answers : {};
+    restoreAssessmentMeta(attempt);
     index = 0;
     correctCount = Number(attempt.correctCount) || 0;
     wrongCount = Number(attempt.wrongCount) || 0;
@@ -2466,15 +2473,15 @@
       const end = Math.min(i * QUESTIONS_PER_SECTION, data.length);
 
       html += `
-        <button type="button" class="card-btn" onclick="startTest(${i})">
+        <button type="button" class="card-btn" onclick="openTestSetup(${i})">
           <div class="card-content">
             <div class="card-icon">&#128221;</div>
             <div class="card-text">
-              <div class="card-title">Section ${i}</div>
+              <div class="card-title">Set ${i}</div>
               <div class="card-sub">Questions ${start} - ${end}</div>
             </div>
           </div>
-          <div class="badge">Start</div>
+          <span class="chevron" aria-hidden="true">›</span>
         </button>`;
     }
 
@@ -2490,7 +2497,9 @@
   }
 
   function prepareTestQuestions(questionList, attemptMeta = {}) {
-    filteredData = shuffleArray([...questionList]);
+    filteredData = questionList.map(q=>({...q}));
+    if(attemptMeta.shuffle!==false)shuffleArray(filteredData);
+    assessmentMode=attemptMeta.mode==="exam"?"exam":"practice";deadline=assessmentMode==="exam"?Date.now()+Math.max(1,Number(attemptMeta.minutes)||20)*60000:null;checked={};marked={};visited={};
 
     filteredData.forEach(q => {
       const originalCorrectKey = q.Answer;
@@ -2512,6 +2521,7 @@
     wrongCount = 0;
     answers = {};
     activeAttemptId = createAttemptId();
+    subjectScreen.style.display="none";chapterScreen.style.display="none";
     currentAttemptMeta = {
       subject: attemptMeta.subject || currentSubject || "Practice",
       chapter: attemptMeta.chapter || currentChapter || "Test",
@@ -2544,102 +2554,37 @@
     });
   }
 
-  function showQuestion() {
-    const q = filteredData[index];
-    if (!q) return;
-    question.innerText = (index + 1) + ". " + q.Question;
-
-    let html = "";
-    const letters = ["A", "B", "C", "D"];
-
-    // Render options using the pre-shuffled list
-    q._shuffledOptions.forEach((optObj, i) => {
-      const letter = letters[i];
-      html += `
-        <button type="button" class="option" onclick="select('${letter}')">
-          <div class="option-letter">${letter}</div>
-          <span class="option-text">${escapeHtml(optObj.text)}</span>
-        </button>`;
+  function showQuestion(){
+    const q=filteredData[index];if(!q)return;
+    visited[index]=true;
+    question.innerText=q.Question;
+    const selected=answers[index], reveal=assessmentMode==="practice"&&!!checked[index];
+    options.replaceChildren();
+    q._shuffledOptions.forEach((opt,i)=>{
+      const letter="ABCD"[i],b=document.createElement("button");b.type="button";b.className="option";
+      if(selected===letter)b.classList.add("selected");
+      if(reveal){b.setAttribute("aria-disabled","true");b.classList.add("disabled");if(letter===q._shuffledCorrectKey)b.classList.add("correct");if(letter===selected&&letter!==q._shuffledCorrectKey)b.classList.add("wrong");}
+      b.setAttribute("aria-pressed",String(selected===letter));
+      const label=document.createElement("span");label.className="option-letter";label.textContent=letter;
+      const text=document.createElement("span");text.className="option-text";text.textContent=opt.text;
+      b.append(label,text);b.onclick=()=>{select(letter);const target=options.children[i];if(target)target.focus({preventScroll:true});};options.append(b);
     });
-
-    options.innerHTML = html;
-
-    // Use the shuffled correct key for checking
-    const correctAnswer = q._shuffledCorrectKey;
-
-    if (answers[index]) {
-      document.querySelectorAll(".option").forEach((o, i) => {
-        const letter = letters[i];
-        o.classList.add("disabled");
-        o.setAttribute("aria-disabled","true");
-
-        if (letter === correctAnswer) {
-          o.classList.add("correct");
-        }
-        if (letter === answers[index] && letter !== correctAnswer) {
-          o.classList.add("wrong");
-        }
-      });
-      locked = true;
-    } else {
-      locked = false;
-    }
-
-    updateUI();
-    
-    const nextFinishBtn = document.getElementById("nextFinishBtn");
-    if (index === filteredData.length - 1) {
-      nextFinishBtn.innerHTML = "Finish &#10003;";
-    } else {
-      nextFinishBtn.innerHTML = "Next &#8594;";
-    }
-    saveAttemptProgress();
+    locked=reveal;updateUI();
+    document.getElementById("nextFinishBtn").textContent=index===filteredData.length-1?"Finish test":"Save & next";
+    saveAttemptProgress();tickAssessment();
   }
 
-  function select(opt) {
-    if (answers[index]) return;
-
-    const q = filteredData[index];
-    const correctAnswer = q._shuffledCorrectKey;
-    answers[index] = opt;
-
-    const letters = ["A", "B", "C", "D"];
-
-    document.querySelectorAll(".option").forEach((o, i) => {
-      const letter = letters[i];
-      o.classList.add("disabled");
-      o.setAttribute("aria-disabled","true");
-
-      if (letter === correctAnswer) {
-        o.classList.add("correct");
-      }
-      if (letter === opt && letter !== correctAnswer) {
-        o.classList.add("wrong");
-      }
-    });
-
-    if (opt === correctAnswer) {
-      correctCount++;
-    } else {
-      wrongCount++;
-    }
-
-    locked = true;
-    updateUI();
-    saveAttemptProgress();
+  function select(opt){
+    if(!activeAttemptId||checked[index]||!filteredData[index]||!["A","B","C","D"].includes(opt))return;
+    if(assessmentMode==="exam"&&Date.now()>=deadline){showScorecard();return;}
+    answers[index]=opt;recountAssessment();showQuestion();
   }
 
-  function nextQuestion() {
-    if (index < filteredData.length - 1) {
-      index++;
-      showQuestion();
-    } else {
-      const remaining=filteredData.length-Object.keys(answers).length;
-      if(remaining>0&&!confirm("Finish this practice set with "+remaining+" unanswered question(s)?"))return;
-      showScorecard();
-    }
+  function nextQuestion(){
+    if(index<filteredData.length-1){index++;showQuestion();}
+    else submitAssessment();
   }
-  
+
   function escapeHtml(value) {
     return String(value ?? "")
       .replace(/&/g, "&amp;")
@@ -2720,9 +2665,11 @@
   }
 
   function showScorecard() {
+    if(!filteredData.length)return;
+    recountAssessment(true);
     const total = filteredData.length;
-    const correctVal = parseInt(document.getElementById("correct").innerText) || 0;
-    const wrongVal = parseInt(document.getElementById("wrong").innerText) || 0;
+    const correctVal = correctCount;
+    const wrongVal = wrongCount;
     const skipped = total - correctVal - wrongVal;
     const percent = total ? Math.round((correctVal / total) * 100) : 0;
     
@@ -2741,8 +2688,8 @@
       gradeColor = "var(--error)";
     }
     
-    document.getElementById("scorecardPercent").innerText = percent + "%";
-    document.getElementById("scorecardGrade").innerText = grade;
+    document.getElementById("scorecardPercent").innerText = assessmentMode==="exam" ? String(correctVal*2-wrongVal*.5)+" / "+(total*2) : percent + "%";
+    document.getElementById("scorecardGrade").innerText = assessmentMode==="exam"?"Timed mock · +2 / −0.50":grade;
     document.getElementById("scorecardGrade").style.color = gradeColor;
     document.getElementById("scorecardProgressBar").style.width = percent + "%";
     document.getElementById("scorecardCorrect").innerText = correctVal;
@@ -2751,7 +2698,7 @@
     document.getElementById("scorecardTotal").innerText = total;
     document.getElementById("scorecardAnswered").innerText = (correctVal + wrongVal) + " / " + total;
     renderWrongAnswers();
-
+    document.getElementById("reviewStatus").value="all";renderFullReview();
     if (activeAttemptId) {
       saveAttemptProgress("completed");
       activeAttemptId = null;
@@ -3581,11 +3528,18 @@
   function renderPracticeExtras(){
     const meta=currentAttemptMeta||{};
     document.getElementById("practiceContext").textContent=[meta.subject||currentSubject,meta.chapter||currentChapter].filter(Boolean).join(" / ")||"Practice";
+    document.getElementById("assessmentMode").textContent=assessmentMode==="exam"?"TIMED MOCK":"PRACTICE";
+    document.getElementById("livePracticeStats").hidden=assessmentMode==="exam";
+    document.getElementById("assessmentClock").hidden=assessmentMode!=="exam";
+    document.getElementById("questionPosition").textContent="Question "+(index+1)+" of "+filteredData.length;
+    const check=document.getElementById("checkAnswerBtn"),clear=document.getElementById("clearAnswerBtn"),mark=document.getElementById("markAnswerBtn");
+    check.hidden=assessmentMode==="exam";check.disabled=!answers[index]||!!checked[index];clear.disabled=!answers[index]||!!checked[index];mark.textContent=marked[index]?"Remove review mark":"Mark for review";mark.setAttribute("aria-pressed",String(!!marked[index]));
+    const savedBtn=document.getElementById("saveQuestionBtn");savedBtn.textContent=readSavedQuestions().some(q=>String(q.id)===String(filteredData[index]?.id))?"Saved ✓":"Save question";
     const q=filteredData[index], explanation=document.getElementById("practiceExplanation"), palette=document.getElementById("practicePalette");
     if(!q||!explanation||!palette)return;
-    explanation.hidden=!answers[index];
+    explanation.hidden=assessmentMode==="exam"||!checked[index];
     explanation.replaceChildren();
-    if(answers[index]){
+    if(!explanation.hidden){
       const title=document.createElement("strong");
       const key=q._shuffledCorrectKey;
       title.textContent=key ? "Correct answer: "+key+". "+getShuffledOptionText(q,key) : "Answer key unavailable";
@@ -3596,8 +3550,8 @@
     palette.replaceChildren();
     filteredData.forEach((item,i)=>{
       const b=document.createElement("button");b.type="button";b.textContent=String(i+1);
-      const answered=Boolean(answers[i]);b.className="palette-cell"+(answered?" answered":"");
-      b.setAttribute("aria-label","Question "+(i+1)+(answered?", answered":", unanswered"));
+      const answered=Boolean(answers[i]);b.className="palette-cell"+(answered?" answered":visited[i]?" visited":"")+(marked[i]?" marked":"");
+      b.setAttribute("aria-label","Question "+(i+1)+(answered?", answered":", unanswered")+(marked[i]?", marked for review":""));
       if(i===index)b.setAttribute("aria-current","step");
       b.onclick=()=>{index=i;showQuestion();document.getElementById("question").scrollIntoView({block:"nearest"});const current=palette.querySelector("[aria-current=step]");if(current)current.focus({preventScroll:true});};
       palette.append(b);
@@ -3627,6 +3581,30 @@
   }
   ["subject","chapter"].forEach(kind=>document.getElementById(kind+"Search").addEventListener("input",()=>filterCatalogue(kind)));
   document.getElementById("practiceNavigator").open=window.matchMedia("(min-width: 960px)").matches;
+  function restoreAssessmentMeta(attempt){
+    assessmentMode=attempt.mode==="exam"?"exam":"practice";
+    deadline=assessmentMode==="exam"?Number(attempt.deadline)||0:null;
+    checked=attempt.checked|| (assessmentMode==="practice"?Object.fromEntries(Object.keys(answers).map(k=>[k,true])):{});
+    marked=attempt.marked||{};visited=attempt.visited||{};
+  }
+  function recountAssessment(final=false){correctCount=0;wrongCount=0;for(const [i,key] of Object.entries(answers)){const q=filteredData[Number(i)];if(!q||(!final&&assessmentMode==="practice"&&!checked[i]))continue;if(key===q._shuffledCorrectKey)correctCount++;else wrongCount++;}}
+  function checkPracticeAnswer(){if(!activeAttemptId||assessmentMode!=="practice"||!answers[index]||checked[index])return;checked[index]=true;recountAssessment();showQuestion();}
+  function clearCurrentAnswer(){if(!activeAttemptId||checked[index])return;if(assessmentMode==="exam"&&Date.now()>=deadline){showScorecard();return;}delete answers[index];recountAssessment();showQuestion();}
+  function toggleReviewMark(){if(!activeAttemptId)return;if(marked[index])delete marked[index];else marked[index]=true;showQuestion();}
+  function submitAssessment(){if(!activeAttemptId)return;const answered=Object.keys(answers).length;const msg=answered+" answered · "+(filteredData.length-answered)+" unanswered · "+Object.keys(marked).length+" marked for review. Finish this "+(assessmentMode==="exam"?"timed mock":"practice set")+"?";if(confirm(msg)||assessmentMode==="exam"&&Date.now()>=deadline)showScorecard();}
+  function tickAssessment(){if(!activeAttemptId||assessmentMode!=="exam"||testScreen.style.display==="none")return;const seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000));const clock=document.getElementById("assessmentClock");clock.textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");clock.classList.toggle("clock-warning",seconds<=60);if(!seconds)showScorecard();}
+  setInterval(tickAssessment,500);
+  function readSavedQuestions(){try{const v=JSON.parse(localStorage.getItem("testbank_saved_questions_v1")||"[]");return Array.isArray(v)?v:[]}catch{return[]}}
+  function toggleSavedQuestion(){const q=filteredData[index];if(!q||q.id==null)return;let items=readSavedQuestions();const exists=items.some(x=>String(x.id)===String(q.id));if(exists)items=items.filter(x=>String(x.id)!==String(q.id));else items.push({...q});try{localStorage.setItem("testbank_saved_questions_v1",JSON.stringify(items));renderPracticeExtras();document.getElementById("savedCount").textContent=String(items.length)}catch{alert("Unable to save this question on this device.")}}
+  function startSavedQuestions(){const items=readSavedQuestions();if(!items.length){alert("No saved questions yet. Use Save question during practice.");return;}openSetupPool(items,{subject:"Saved questions",chapter:"Bookmarks",label:"Saved questions"});}
+  function openTestSetup(sec){const pool=sec?data.slice((sec-1)*QUESTIONS_PER_SECTION,sec*QUESTIONS_PER_SECTION):data;openSetupPool(pool,{subject:currentSubject,chapter:currentChapter,label:sec?"Set "+sec:"Custom test"});}
+  function openSetupPool(pool,meta){setupPool=pool.filter(q=>q&&["A","B","C","D"].includes(q.Answer)&&["A","B","C","D"].every(k=>String(q[k]??"").trim()));setupMeta=meta;if(!setupPool.length){alert("No valid questions are available.");return;}document.getElementById("setupTitle").textContent=meta.label;document.getElementById("setupAvailable").textContent=setupPool.length+" available questions"+(pool.length>setupPool.length?" · "+(pool.length-setupPool.length)+" incomplete excluded":"");const count=document.getElementById("setupCount");count.max=setupPool.length;count.value=Math.min(setupPool.length,meta.label==="Custom test"?25:setupPool.length);document.getElementById("setupMode").value="practice";refreshSetup(true);document.getElementById("testSetupDialog").showModal();}
+  function refreshSetup(resetTime=false){const exam=document.getElementById("setupMode").value==="exam",count=Number(document.getElementById("setupCount").value)||1;document.getElementById("setupTimeField").hidden=!exam;document.getElementById("setupMinutes").disabled=!exam;if(resetTime)document.getElementById("setupMinutes").value=Math.max(1,Math.min(180,Math.ceil(count*.8)));document.getElementById("setupModeNote").textContent=exam?"Local mock: +2 correct, −0.50 incorrect; timer continues when you leave. Answers are shown after submission.":"Untimed practice. Select an option, then check it for feedback.";}
+  document.getElementById("setupMode").addEventListener("change",()=>refreshSetup(true));
+  document.getElementById("setupCount").addEventListener("input",()=>refreshSetup(true));
+  document.getElementById("testSetupForm").addEventListener("submit",event=>{event.preventDefault();const count=Number(document.getElementById("setupCount").value),shuffle=document.getElementById("setupShuffle").checked;if(!Number.isInteger(count)||count<1||count>setupPool.length)return;const pool=[...setupPool];if(shuffle)shuffleArray(pool);const mode=document.getElementById("setupMode").value,minutes=Number(document.getElementById("setupMinutes").value);if(mode==="exam"&&(!Number.isFinite(minutes)||minutes<1||minutes>180))return;document.getElementById("testSetupDialog").close();returnToSubjectAfterAttempt=setupMeta.chapter==="Bookmarks";prepareTestQuestions(pool.slice(0,count),{...setupMeta,mode,minutes,shuffle:false});});
+  function renderFullReview(){const root=document.getElementById("fullReviewList");root.replaceChildren();const filter=document.getElementById("reviewStatus").value;filteredData.forEach((q,i)=>{const answer=answers[i],state=!answer?"skipped":answer===q._shuffledCorrectKey?"correct":"wrong";if(filter!=="all"&&filter!==state)return;const item=document.createElement("details");item.className="review-item";const title=document.createElement("summary");title.textContent="Question "+(i+1)+" · "+({correct:"Correct",wrong:"Incorrect",skipped:"Unanswered"}[state]);title.dataset.state=state;const body=document.createElement("div");const stem=document.createElement("p");stem.textContent=q.Question;body.append(stem);(q._shuffledOptions||[]).forEach((o,j)=>{const p=document.createElement("p"),letter="ABCD"[j];p.textContent=letter+". "+o.text+(letter===q._shuffledCorrectKey?" — correct answer":"")+(letter===answer?" — your answer":"");if(letter===q._shuffledCorrectKey)p.className="review-correct";body.append(p);});if(q.Explanation){const p=document.createElement("p");p.textContent=q.Explanation;p.className="study-note";body.append(p);}item.append(title,body);root.append(item);});if(!root.children.length)root.textContent="No questions match this filter.";}
+  document.addEventListener("keydown",e=>{if(!activeAttemptId||testScreen.style.display==="none"||document.getElementById("testSetupDialog").open||document.body.classList.contains("admin-open")||["INPUT","SELECT","TEXTAREA","BUTTON"].includes(document.activeElement?.tagName))return;if(/^[a-d]$/i.test(e.key))select(e.key.toUpperCase());else if(e.key==="ArrowRight"&&index<filteredData.length-1){index++;showQuestion()}else if(e.key==="ArrowLeft"&&index>0){index--;showQuestion()}});
   const appearanceButton=document.getElementById("appearanceButton");
   function setAppearance(theme){
     document.documentElement.dataset.appearance=theme;
