@@ -1371,7 +1371,7 @@
     .attempt-action-btn:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
 
     </style>
-  <script>try{const t=localStorage.getItem("testbank-appearance");document.documentElement.dataset.appearance=t==="light"?"light":"dark"}catch(e){}</script>
+  <script>try{const t=localStorage.getItem("testbank-appearance");document.documentElement.dataset.appearance=t==="dark"?"dark":"light"}catch(e){}</script>
   <link rel="stylesheet" href="refinement.css">
 </head>
 
@@ -1392,17 +1392,18 @@
 </div>
 
 <div class="app-container">
+  <aside class="app-rail" aria-label="Study navigation"><div class="rail-brand"><span class="rail-mark">T</span><span>Testbank</span></div><nav><button type="button" data-nav="subjects" onclick="openStudyPage('subjects')"><svg viewBox="0 0 24 24"><path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z"/></svg><span>Chapter practice</span></button><button type="button" data-nav="shifts" onclick="openStudyPage('shifts')"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-11 4h3m-3 3h6"/></svg><span>Shift-wise tests</span></button><button type="button" onclick="openStudyPage('subjects',true)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>My attempts</span></button><button type="button" onclick="startSavedQuestions()"><svg viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span>Saved questions</span></button></nav><div class="rail-foot"><button type="button" onclick="openAdminPanel()">Manage question bank <span>↗</span></button><small>Practice at your own pace</small></div></aside>
   <header class="study-topbar">
     <div class="study-brand"><span class="study-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span><span>Testbank</span></div>
-    <div class="study-tools"><button type="button" id="appearanceButton" class="study-tool" aria-label="Switch colour theme">Light mode</button><button type="button" class="study-tool" onclick="openAdminPanel()">Admin</button></div>
+    <div class="topbar-title" id="workspaceTitle">Chapter practice</div><div class="study-tools"><button type="button" id="appearanceButton" class="study-tool" aria-label="Switch colour theme">Light mode</button><button type="button" class="study-tool" onclick="openAdminPanel()">Admin</button></div>
   </header>
 
   <!-- SUBJECT SCREEN -->
   <div id="subjectScreen" class="screen" style="display:none;">
     <div class="header">
       <div class="header-icon">&#128075;</div>
-      <h2>Practice</h2>
-      <p>Choose a subject, continue a test or revisit saved questions.</p>
+      <h2>Chapter practice</h2>
+      <p>Choose a subject and practise one topic at a time.</p>
       <button id="installAppButton" class="install-app-btn" type="button" onclick="installApp()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 3v12m0 0 4-4m-4 4-4-4"/>
@@ -1411,7 +1412,7 @@
         <span>Install Testbank App</span>
       </button>
     </div>
-    <div class="study-quick"><button type="button" class="study-tool" onclick="startSavedQuestions()">Saved questions <span id="savedCount">0</span></button></div>
+    <div class="study-quick"><button type="button" class="study-tool" onclick="startSavedQuestions()">Saved questions <span id="savedCount">0</span></button><button type="button" class="study-tool shift-shortcut" onclick="openStudyPage('shifts')">Browse shift-wise tests →</button></div>
     <section class="study-stats" aria-label="Recent activity on this device">
       <div><small>Completed tests</small><strong id="studyCompleted">0</strong></div>
       <div><small>Questions answered</small><strong id="studyAnswered">0</strong></div>
@@ -1446,6 +1447,13 @@
     <p class="study-note">Metrics reflect completed attempts retained on this device (up to 8 recent attempts).</p>
   </div>
 
+  <section id="shiftScreen" class="screen" style="display:none">
+    <div class="header"><h2>Shift-wise tests</h2><p>Practise previous-year questions grouped by exam date and shift.</p></div>
+    <div class="shift-filters"><label class="catalogue-search">Exam<select id="shiftExam"><option value="">All exams</option></select></label><label class="catalogue-search">Year<select id="shiftYear"><option value="">All years</option></select></label><label class="catalogue-search">Date<select id="shiftDate"><option value="">All dates</option></select></label><label class="catalogue-search">Shift<select id="shiftNumber"><option value="">All shifts</option></select></label><button class="study-tool" type="button" onclick="loadShiftCatalogue()">Refresh</button></div>
+    <div class="shift-list-heading"><h3>Available papers</h3><span id="shiftTotal" role="status"></span></div>
+    <div id="shiftList" class="shift-list" aria-live="polite"></div>
+    <p class="study-note">Counts reflect available tagged questions, not necessarily a complete original paper.</p>
+  </section>
   <!-- CHAPTER SCREEN -->
   <div id="chapterScreen" class="screen" style="display:none;">
     <div class="header">
@@ -1693,7 +1701,7 @@
           </div>
           <button class="admin-btn primary" id="csvUploadBtn" type="button" onclick="uploadCsvQuestions()">Upload CSV</button>
         </div>
-        <div class="csv-upload-help">Expected columns: <code>Question,A,B,C,D,Answer</code>. Optional: <code>Explanation</code>. New questions are assigned numbers after the chapter's current highest question number.</div>
+        <div class="csv-upload-help">Required: <code>Question,A,B,C,D,Answer</code>. Optional: <code>Explanation,Exam,ExamDate,Shift,OriginalQuestionNumber</code>. For shift-wise questions, provide exam, date (YYYY-MM-DD) and shift (1–20) together in each row. Chapter question numbers remain independent.</div>
         <div id="csvPreview" class="csv-preview"></div>
       </section>
 
@@ -1777,7 +1785,7 @@
         <div class="admin-form-group"><label class="admin-form-label">Difficulty</label><select id="adminDifficulty" class="admin-select"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></div>
         <div class="admin-form-group"><label class="admin-form-label">Question Number</label><input id="adminQuestionNumber" class="admin-input" type="number" min="1" placeholder="Auto"></div>
         <div class="admin-form-group full"><label class="admin-form-label">Explanation</label><textarea id="adminExplanation" class="admin-textarea" placeholder="Optional explanation shown in wrong-answer analysis"></textarea></div>
-        <div class="admin-form-group full"><label class="admin-form-label">Source Reference</label><input id="adminSourceReference" class="admin-input" placeholder="Optional source/book/page"></div>
+        <div class="admin-form-group full"><label class="admin-form-label" for="adminSourceReference">Source reference</label><input id="adminSourceReference" class="admin-input" placeholder="Optional source/book/page"></div><fieldset class="admin-form-group full shift-editor"><legend>Shift-wise classification (optional)</legend><div class="shift-editor-grid"><label class="admin-form-label">Exam<input id="adminShiftExam" class="admin-input" placeholder="e.g. SSC CHSL" maxlength="60"></label><label class="admin-form-label">Exam date<input id="adminShiftDate" class="admin-input" type="date"></label><label class="admin-form-label">Shift<input id="adminShiftNo" class="admin-input" type="number" min="1" max="20"></label><label class="admin-form-label">Original question number<input id="adminShiftOriginal" class="admin-input" type="number" min="1" max="9999"></label></div><p class="study-note">Enter all three classification fields to include this question in a shift-wise test. Leave them blank for chapter-only questions.</p></fieldset>
         <div class="admin-form-group full" id="adminQuestionActiveGroup">
           <label class="admin-form-label">Status</label>
           <select id="adminQuestionActive" class="admin-select"><option value="true">Active</option><option value="false">Inactive</option></select>
@@ -1891,7 +1899,7 @@
 
   function restoreAppScreen(screen) {
     const adminScreen = document.getElementById("adminScreen");
-    [subjectScreen, chapterScreen, sectionScreen, testScreen,
+    [subjectScreen, chapterScreen, sectionScreen, document.getElementById("shiftScreen"), testScreen,
       document.getElementById("scorecardScreen"), adminScreen].forEach(element => {
       if (element) element.style.display = "none";
     });
@@ -1901,6 +1909,9 @@
       reviewingHistoricalAttempt = false;
       returnToSubjectAfterAttempt = false;
       renderAttemptHistory();
+    } else if (screen === "shifts") {
+      document.getElementById("shiftScreen").style.display="block";
+      if(!shiftLoaded)loadShiftCatalogue();
     } else if (screen === "chapter") {
       chapterScreen.style.display = "block";
     } else if (screen === "section") {
@@ -1924,7 +1935,7 @@
       document.getElementById("pageLoader").style.display = "none";
       document.body.classList.remove("loading");
       checkLoginStatus();
-    }, 1500);
+    }, 0);
   };
 
   // Student practice is public; admin access is authenticated separately with Supabase Auth.
@@ -2230,6 +2241,7 @@
     reviewingHistoricalAttempt = false;
 
     subjectScreen.style.display = "none";
+    document.getElementById("shiftScreen").style.display="none";
     chapterScreen.style.display = "none";
     sectionScreen.style.display = "none";
     document.getElementById("scorecardScreen").style.display = "none";
@@ -2263,6 +2275,7 @@
     reviewingHistoricalAttempt = true;
 
     subjectScreen.style.display = "none";
+    document.getElementById("shiftScreen").style.display="none";
     chapterScreen.style.display = "none";
     sectionScreen.style.display = "none";
     testScreen.style.display = "none";
@@ -2508,7 +2521,7 @@
         if (q[key]) allOptions.push({ originalKey: key, text: q[key] });
       });
 
-      const shuffledOptions = shuffleArray([...allOptions]);
+      const shuffledOptions = attemptMeta.preserveOptions ? allOptions : shuffleArray([...allOptions]);
       q._shuffledOptions = shuffledOptions;
 
       const letters = ["A", "B", "C", "D"];
@@ -2521,7 +2534,7 @@
     wrongCount = 0;
     answers = {};
     activeAttemptId = createAttemptId();
-    subjectScreen.style.display="none";chapterScreen.style.display="none";
+    subjectScreen.style.display="none";chapterScreen.style.display="none";document.getElementById("shiftScreen").style.display="none";
     currentAttemptMeta = {
       subject: attemptMeta.subject || currentSubject || "Practice",
       chapter: attemptMeta.chapter || currentChapter || "Test",
@@ -2818,6 +2831,7 @@
   }
 
   function closeAdminPanel() {
+    shiftLoaded=false;
     navigateBackInApp("subjects");
   }
 
@@ -3022,7 +3036,7 @@
           question: ["question", "question_text"],
           a: ["a", "option_a"], b: ["b", "option_b"], c: ["c", "option_c"], d: ["d", "option_d"],
           answer: ["answer", "correct_answer", "correct_option"],
-          explanation: ["explanation"]
+          explanation: ["explanation"], exam:["exam","exam_name"], examDate:["examdate","exam_date","date"], shift:["shift","exam_shift"], original:["originalquestionnumber","original_question_number","original_number"]
         };
         const idx = {};
         Object.keys(aliases).forEach(key => idx[key] = aliases[key].map(x => headers.indexOf(x)).find(i => i >= 0));
@@ -3035,13 +3049,14 @@
           c: String(r[idx.c] ?? "").trim(),
           d: String(r[idx.d] ?? "").trim(),
           answer: normalizeCsvAnswer(r[idx.answer]),
-          explanation: idx.explanation != null && idx.explanation >= 0 ? String(r[idx.explanation] ?? "").trim() : ""
+          explanation: idx.explanation != null && idx.explanation >= 0 ? String(r[idx.explanation] ?? "").trim() : "", exam:String(r[idx.exam]??"").trim(), examDate:String(r[idx.examDate]??"").trim(), shift:String(r[idx.shift]??"").trim(), original:String(r[idx.original]??"").trim()
         })).filter(r => r.question || r.a || r.b || r.c || r.d || r.answer);
         const errors = [];
         pendingCsvRows.forEach(r => {
           if (!r.question) errors.push(`Row ${r._row}: question is empty.`);
           if (!r.a || !r.b || !r.c || !r.d) errors.push(`Row ${r._row}: all four options are required.`);
           if (!r.answer) errors.push(`Row ${r._row}: Answer must be A, B, C, or D.`);
+          try{makeShiftReference(r.exam,r.examDate,r.shift,r.original,"");}catch(e){errors.push("Row "+r._row+": "+e.message);}
         });
         renderCsvPreview(errors);
       } catch (err) {
@@ -3071,6 +3086,7 @@
     if (!pendingCsvRows.length) { alert("Choose a CSV file first."); return; }
     const invalid = pendingCsvRows.filter(r => !r.question || !r.a || !r.b || !r.c || !r.d || !r.answer);
     if (invalid.length) { alert(`Please fix ${invalid.length} invalid row(s) in the CSV before uploading.`); return; }
+    try{pendingCsvRows.forEach(r=>makeShiftReference(r.exam,r.examDate,r.shift,r.original,pendingCsvFileName));}catch(e){alert(e.message);return;}
     const chapter = adminChapters.find(c => c.id === chapterId);
     const ok = confirm(`Upload ${pendingCsvRows.length} question(s) to "${chapter?.name || 'selected chapter'}"?`);
     if (!ok) return;
@@ -3092,7 +3108,7 @@
         difficulty: "medium",
         question_number: nextNumber++,
         active: true,
-        source_reference: pendingCsvFileName || null
+        source_reference: makeShiftReference(r.exam,r.examDate,r.shift,r.original,pendingCsvFileName)
       }));
       // Insert in small batches to keep large CSV uploads reliable.
       for (let i = 0; i < payloads.length; i += 50) {
@@ -3231,7 +3247,7 @@
     document.getElementById("adminDifficulty").value = "medium";
     document.getElementById("adminQuestionNumber").value = "";
     document.getElementById("adminExplanation").value = "";
-    document.getElementById("adminSourceReference").value = "";
+    fillShiftEditor(null);
     document.getElementById("adminQuestionActive").value = "true";
     if (!adminChapters.length) {
       alert("Create a chapter before adding questions.");
@@ -3255,7 +3271,7 @@
       document.getElementById("adminDifficulty").value = data.difficulty || "medium";
       document.getElementById("adminQuestionNumber").value = data.question_number ?? "";
       document.getElementById("adminExplanation").value = data.explanation || "";
-      document.getElementById("adminSourceReference").value = data.source_reference || "";
+      fillShiftEditor(data.source_reference);
       document.getElementById("adminQuestionActive").value = data.active ? "true" : "false";
       modal.style.display = "flex";
     });
@@ -3283,7 +3299,7 @@
         difficulty: document.getElementById("adminDifficulty").value,
         question_number: document.getElementById("adminQuestionNumber").value ? Number(document.getElementById("adminQuestionNumber").value) : null,
         active: document.getElementById("adminQuestionActive").value === "true",
-        source_reference: document.getElementById("adminSourceReference").value.trim() || null
+        source_reference: makeShiftReference(document.getElementById("adminShiftExam").value,document.getElementById("adminShiftDate").value,document.getElementById("adminShiftNo").value,document.getElementById("adminShiftOriginal").value,document.getElementById("adminSourceReference").value)
       };
       const result = editingQuestionId
         ? await adminSupabase.from("question_bank").update(payload).eq("id", editingQuestionId)
@@ -3598,20 +3614,59 @@
   function toggleSavedQuestion(){const q=filteredData[index];if(!q||q.id==null)return;let items=readSavedQuestions();const exists=items.some(x=>String(x.id)===String(q.id));if(exists)items=items.filter(x=>String(x.id)!==String(q.id));else items.push({...q});try{localStorage.setItem("testbank_saved_questions_v1",JSON.stringify(items));renderPracticeExtras();document.getElementById("savedCount").textContent=String(items.length)}catch{alert("Unable to save this question on this device.")}}
   function startSavedQuestions(){const items=readSavedQuestions();if(!items.length){alert("No saved questions yet. Use Save question during practice.");return;}openSetupPool(items,{subject:"Saved questions",chapter:"Bookmarks",label:"Saved questions"});}
   function openTestSetup(sec){const pool=sec?data.slice((sec-1)*QUESTIONS_PER_SECTION,sec*QUESTIONS_PER_SECTION):data;openSetupPool(pool,{subject:currentSubject,chapter:currentChapter,label:sec?"Set "+sec:"Custom test"});}
-  function openSetupPool(pool,meta){setupPool=pool.filter(q=>q&&["A","B","C","D"].includes(q.Answer)&&["A","B","C","D"].every(k=>String(q[k]??"").trim()));setupMeta=meta;if(!setupPool.length){alert("No valid questions are available.");return;}document.getElementById("setupTitle").textContent=meta.label;document.getElementById("setupAvailable").textContent=setupPool.length+" available questions"+(pool.length>setupPool.length?" · "+(pool.length-setupPool.length)+" incomplete excluded":"");const count=document.getElementById("setupCount");count.max=setupPool.length;count.value=Math.min(setupPool.length,meta.label==="Custom test"?25:setupPool.length);document.getElementById("setupMode").value="practice";refreshSetup(true);document.getElementById("testSetupDialog").showModal();}
+  function openSetupPool(pool,meta){setupPool=pool.filter(q=>q&&["A","B","C","D"].includes(q.Answer)&&["A","B","C","D"].every(k=>String(q[k]??"").trim()));setupMeta=meta;if(!setupPool.length){alert("No valid questions are available.");return;}document.getElementById("setupTitle").textContent=meta.label;document.getElementById("setupAvailable").textContent=setupPool.length+" available questions"+(pool.length>setupPool.length?" · "+(pool.length-setupPool.length)+" incomplete excluded":"");const count=document.getElementById("setupCount");count.max=setupPool.length;count.value=Math.min(setupPool.length,meta.label==="Custom test"?25:setupPool.length);document.getElementById("setupMode").value=meta.shiftPaper?"exam":"practice";document.getElementById("setupShuffle").checked=!meta.shiftPaper;refreshSetup(true);document.getElementById("testSetupDialog").showModal();}
   function refreshSetup(resetTime=false){const exam=document.getElementById("setupMode").value==="exam",count=Number(document.getElementById("setupCount").value)||1;document.getElementById("setupTimeField").hidden=!exam;document.getElementById("setupMinutes").disabled=!exam;if(resetTime)document.getElementById("setupMinutes").value=Math.max(1,Math.min(180,Math.ceil(count*.8)));document.getElementById("setupModeNote").textContent=exam?"Local mock: +2 correct, −0.50 incorrect; timer continues when you leave. Answers are shown after submission.":"Untimed practice. Select an option, then check it for feedback.";}
   document.getElementById("setupMode").addEventListener("change",()=>refreshSetup(true));
   document.getElementById("setupCount").addEventListener("input",()=>refreshSetup(true));
-  document.getElementById("testSetupForm").addEventListener("submit",event=>{event.preventDefault();const count=Number(document.getElementById("setupCount").value),shuffle=document.getElementById("setupShuffle").checked;if(!Number.isInteger(count)||count<1||count>setupPool.length)return;const pool=[...setupPool];if(shuffle)shuffleArray(pool);const mode=document.getElementById("setupMode").value,minutes=Number(document.getElementById("setupMinutes").value);if(mode==="exam"&&(!Number.isFinite(minutes)||minutes<1||minutes>180))return;document.getElementById("testSetupDialog").close();returnToSubjectAfterAttempt=setupMeta.chapter==="Bookmarks";prepareTestQuestions(pool.slice(0,count),{...setupMeta,mode,minutes,shuffle:false});});
+  document.getElementById("testSetupForm").addEventListener("submit",event=>{event.preventDefault();const count=Number(document.getElementById("setupCount").value),shuffle=document.getElementById("setupShuffle").checked;if(!Number.isInteger(count)||count<1||count>setupPool.length)return;const pool=[...setupPool];if(shuffle)shuffleArray(pool);const mode=document.getElementById("setupMode").value,minutes=Number(document.getElementById("setupMinutes").value);if(mode==="exam"&&(!Number.isFinite(minutes)||minutes<1||minutes>180))return;document.getElementById("testSetupDialog").close();returnToSubjectAfterAttempt=setupMeta.chapter==="Bookmarks"||!!setupMeta.shiftPaper;prepareTestQuestions(pool.slice(0,count),{...setupMeta,mode,minutes,shuffle:false,preserveOptions:!!setupMeta.shiftPaper&&!shuffle});});
   function renderFullReview(){const root=document.getElementById("fullReviewList");root.replaceChildren();const filter=document.getElementById("reviewStatus").value;filteredData.forEach((q,i)=>{const answer=answers[i],state=!answer?"skipped":answer===q._shuffledCorrectKey?"correct":"wrong";if(filter!=="all"&&filter!==state)return;const item=document.createElement("details");item.className="review-item";const title=document.createElement("summary");title.textContent="Question "+(i+1)+" · "+({correct:"Correct",wrong:"Incorrect",skipped:"Unanswered"}[state]);title.dataset.state=state;const body=document.createElement("div");const stem=document.createElement("p");stem.textContent=q.Question;body.append(stem);(q._shuffledOptions||[]).forEach((o,j)=>{const p=document.createElement("p"),letter="ABCD"[j];p.textContent=letter+". "+o.text+(letter===q._shuffledCorrectKey?" — correct answer":"")+(letter===answer?" — your answer":"");if(letter===q._shuffledCorrectKey)p.className="review-correct";body.append(p);});if(q.Explanation){const p=document.createElement("p");p.textContent=q.Explanation;p.className="study-note";body.append(p);}item.append(title,body);root.append(item);});if(!root.children.length)root.textContent="No questions match this filter.";}
   document.addEventListener("keydown",e=>{if(!activeAttemptId||testScreen.style.display==="none"||document.getElementById("testSetupDialog").open||document.body.classList.contains("admin-open")||["INPUT","SELECT","TEXTAREA","BUTTON"].includes(document.activeElement?.tagName))return;if(/^[a-d]$/i.test(e.key))select(e.key.toUpperCase());else if(e.key==="ArrowRight"&&index<filteredData.length-1){index++;showQuestion()}else if(e.key==="ArrowLeft"&&index>0){index--;showQuestion()}});
+  // Explicit, backwards-compatible tags in the existing source_reference column.
+  // PYQ|EXAM|YYYY-MM-DD|SHIFT|ORIGINAL_NUMBER|optional source
+  let shiftLoaded=false,shiftGroups=[],shiftRequest=0;
+  function validShiftDate(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;const d=new Date(date+"T00:00:00Z");return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===date&&Number(date.slice(0,4))>=1900;}
+  function makeShiftReference(exam,date,shift,original,source){
+    exam=String(exam||"").trim().replace(/\s+/g," ").toUpperCase();date=String(date||"").trim();shift=String(shift||"").trim();original=String(original||"").trim();source=String(source||"").trim();
+    if(!exam&&!date&&!shift&&!original){if(source.startsWith("PYQ|"))throw Error("Use the shift classification fields, not a raw PYQ tag.");return source||null;}
+    if(!/^[A-Z0-9][A-Z0-9 .()-]{0,59}$/.test(exam)||!validShiftDate(date)||!/^\d{1,2}$/.test(shift)||Number(shift)<1||Number(shift)>20)throw Error("Provide a valid exam name, date and shift (1–20).");
+    if(original&&(!/^\d{1,4}$/.test(original)||Number(original)<1))throw Error("Original question number must be between 1 and 9999.");
+    return ["PYQ",exam,date,String(Number(shift)),original?String(Number(original)):"",source].join("|");
+  }
+  function parseShiftReference(value){
+    if(typeof value!=="string"||!value.startsWith("PYQ|"))return null;const [,exam,date,shift,original,...rest]=value.split("|");
+    try{const canonical=makeShiftReference(exam,date,shift,original,rest.join("|"));if(!canonical||!canonical.startsWith("PYQ|"))return null;const parts=canonical.split("|");return {exam:parts[1],date:parts[2],year:parts[2].slice(0,4),shift:Number(parts[3]),original:parts[4]?Number(parts[4]):null,source:rest.join("|"),key:parts.slice(0,4).join("|")};}catch{return null;}
+  }
+  function fillShiftEditor(value){const tag=parseShiftReference(value);document.getElementById("adminShiftExam").value=tag?.exam||"";document.getElementById("adminShiftDate").value=tag?.date||"";document.getElementById("adminShiftNo").value=tag?.shift||"";document.getElementById("adminShiftOriginal").value=tag?.original||"";document.getElementById("adminSourceReference").value=tag?tag.source:value||"";}
+  function openStudyPage(screen,attempts=false){if(testScreen.style.display!=="none"||document.body.classList.contains("admin-open"))return;restoreAppScreen(screen);navigateAppHistory(screen);window.scrollTo(0,0);if(attempts){recentAttemptsExpanded=true;renderAttemptHistory();document.getElementById("attemptHistoryPanel").scrollIntoView({block:"start"});}}
+  async function queryShiftRows(fields,prefix){
+    const result=[];for(let offset=0;;offset+=200){
+      const {data,error}=await supabaseClient.from("question_bank").select(fields).eq("active",true).like("source_reference",prefix).order("id",{ascending:true}).range(offset,offset+199);
+      if(error)throw error;result.push(...(data||[]));if(!data||data.length<200)break;
+    }return result;
+  }
+  async function loadShiftCatalogue(){
+    const serial=++shiftRequest,root=document.getElementById("shiftList");root.textContent="Loading available papers…";document.getElementById("shiftTotal").textContent="";
+    try{const rows=await queryShiftRows("id,source_reference,chapter_id","PYQ|%");if(serial!==shiftRequest)return;const groups=new Map();for(const row of rows){const tag=parseShiftReference(row.source_reference);if(!tag)continue;let group=groups.get(tag.key);if(!group){group={...tag,count:0,ids:new Set()};groups.set(tag.key,group);}if(!group.ids.has(String(row.id))){group.ids.add(String(row.id));group.count++;}}shiftGroups=[...groups.values()].sort((a,b)=>b.date.localeCompare(a.date)||a.exam.localeCompare(b.exam)||a.shift-b.shift);shiftLoaded=true;updateShiftFilters();}
+    catch(err){if(serial!==shiftRequest)return;shiftLoaded=false;shiftGroups=[];root.textContent="Could not load shift-wise tests. Check your connection or database permissions and press Refresh.";console.error("Shift catalogue",err);}
+  }
+  function updateShiftFilters(){
+    const configs=[["shiftExam","exam","All exams"],["shiftYear","year","All years"],["shiftDate","date","All dates"],["shiftNumber","shift","All shifts"]];
+    let pool=shiftGroups;
+    for(const [id,key,empty] of configs){const el=document.getElementById(id),before=el.value;const choices=[...new Set(pool.map(g=>String(g[key])))].sort((a,b)=>key==="shift"?Number(a)-Number(b):key==="year"||key==="date"?b.localeCompare(a):a.localeCompare(b));el.replaceChildren(new Option(empty,""));choices.forEach(v=>el.add(new Option(key==="shift"?"Shift "+v:v,v)));el.value=choices.includes(before)?before:"";if(el.value)pool=pool.filter(g=>String(g[key])===el.value);}
+    renderShiftList(pool);
+  }
+  function renderShiftList(groups){const root=document.getElementById("shiftList");root.replaceChildren();document.getElementById("shiftTotal").textContent=groups.length+" paper"+(groups.length===1?"":"s");if(!groups.length){const empty=document.createElement("div");empty.className="shift-empty";empty.textContent=shiftGroups.length?"No papers match these filters.":"No shift-wise papers yet. Add exam, date and shift details to questions in the admin panel.";root.append(empty);return;}for(const g of groups){const row=document.createElement("article");row.className="shift-row";const desc=document.createElement("div");const title=document.createElement("h4");title.textContent=g.exam;const date=document.createElement("p");date.textContent=new Date(g.date+"T00:00:00Z").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})+" · Shift "+g.shift;desc.append(title,date);const count=document.createElement("span");count.className="shift-count";count.textContent=g.count+" questions";const btn=document.createElement("button");btn.type="button";btn.className="study-tool";btn.textContent="Start";btn.onclick=()=>startShiftPaper(g,btn);row.append(desc,count,btn);root.append(row);}}
+  async function startShiftPaper(g,btn){if(btn.disabled)return;btn.disabled=true;btn.textContent="Loading…";try{const rows=await queryShiftRows("id,question_text,option_a,option_b,option_c,option_d,correct_option,explanation,question_number,source_reference",g.key+"|%");if(document.getElementById("shiftScreen").style.display==="none")return;const items=rows.map(r=>({r,tag:parseShiftReference(r.source_reference)})).filter(x=>x.tag?.key===g.key).sort((a,b)=>(a.tag.original??Infinity)-(b.tag.original??Infinity)||String(a.r.id).localeCompare(String(b.r.id))).map(({r,tag})=>({id:r.id,Question:r.question_text,A:r.option_a,B:r.option_b,C:r.option_c,D:r.option_d,Answer:String(r.correct_option||"").trim().toUpperCase(),Explanation:r.explanation||"",question_number:tag.original??r.question_number}));openSetupPool(items,{subject:g.exam,chapter:g.date+" · Shift "+g.shift,label:g.exam+" · "+g.date+" · Shift "+g.shift,shiftPaper:true});}catch(e){alert("Could not load this paper. Please try again.");console.error(e);}finally{btn.disabled=false;btn.textContent="Start";}}
+  ["shiftExam","shiftYear","shiftDate","shiftNumber"].forEach(id=>document.getElementById(id).addEventListener("change",updateShiftFilters));
+  function syncShell(){const test=testScreen.style.display!=="none",shift=document.getElementById("shiftScreen").style.display!=="none",result=document.getElementById("scorecardScreen").style.display!=="none";document.body.classList.toggle("assessment-open",test);document.body.classList.toggle("result-open",result);document.getElementById("workspaceTitle").textContent=test?"Assessment":result?"Test result":shift?"Shift-wise tests":"Chapter practice";document.querySelectorAll("[data-nav]").forEach(b=>{const selected=b.dataset.nav===(shift?"shifts":"subjects");if(selected)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});}
+  const shellObserver=new MutationObserver(syncShell);[subjectScreen,chapterScreen,sectionScreen,testScreen,document.getElementById("shiftScreen"),document.getElementById("scorecardScreen")].forEach(el=>shellObserver.observe(el,{attributes:true,attributeFilter:["style"]}));syncShell();
   const appearanceButton=document.getElementById("appearanceButton");
   function setAppearance(theme){
     document.documentElement.dataset.appearance=theme;
     appearanceButton.textContent=theme==="light"?"Dark mode":"Light mode";
     try{localStorage.setItem("testbank-appearance",theme)}catch{}
   }
-  setAppearance(document.documentElement.dataset.appearance==="light"?"light":"dark");
+  setAppearance(document.documentElement.dataset.appearance==="dark"?"dark":"light");
   appearanceButton.addEventListener("click",()=>setAppearance(document.documentElement.dataset.appearance==="light"?"dark":"light"));
   // Keep the student header out of the fixed admin overlay.
   const adminOverlay=document.getElementById("adminScreen");
