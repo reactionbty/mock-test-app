@@ -1,0 +1,9 @@
+# Testbank refinement (vanilla HTML/CSS/JS)
+This branch extends the original root application. No build step or framework migration is required. The existing v2/ directory is not used by the root app and was not deleted.
+- Responsive desktop catalogue, wider practice and scorecard; mobile layout and light/dark appearance toggle.
+- Accessible native buttons for subject/chapter/set and options, zoom enabled, keyboard focus styles.
+- Practice question navigator and answer/explanation display; stable correct-option matching by original option key.
+- Existing Supabase configuration, admin CRUD, CSV import, local attempt storage and PWA registration preserved. Service worker caches new stylesheet.
+- No new questions or database writes performed by development.
+- Next: student authentication with isolated session storage, audit actual existing RLS before cloud progress or admin changes, improve question management and add secure timed CBT through trusted database functions. Do not expose exam answer keys via public practice endpoints.
+- Verification: source transformations and GitHub commit only; test browser at 320/390/768/1440px, theme after reload, all navigation, question shuffle/review/resume, admin CRUD in staging and PWA update before merging.

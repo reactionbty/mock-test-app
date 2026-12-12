@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <title>Testbank - Practice MCQs</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="manifest" href="manifest.json">
   <meta name="description" content="Practice and ace your exams with Testbank">
   <meta name="theme-color" content="#0a0c14">
@@ -1371,6 +1371,8 @@
     .attempt-action-btn:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
 
     </style>
+  <script>try{const t=localStorage.getItem("testbank-appearance");document.documentElement.dataset.appearance=t==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="refinement.css">
 </head>
 
 <body class="loading">
@@ -1390,13 +1392,18 @@
 </div>
 
 <div class="app-container">
+  <header class="study-topbar">
+    <div class="study-brand"><span class="study-mark" aria-hidden="true">T</span><span>Testbank<small>Study workspace</small></span></div>
+    <div class="study-tools"><button type="button" id="appearanceButton" class="study-tool" aria-label="Switch colour theme">Light mode</button><button type="button" class="study-tool" onclick="openAdminPanel()">Admin</button></div>
+  </header>
 
   <!-- SUBJECT SCREEN -->
   <div id="subjectScreen" class="screen" style="display:none;">
     <div class="header">
       <div class="header-icon">&#128075;</div>
-      <h2>Welcome Back</h2>
-      <p>Select a subject to start practicing</p>
+      <span class="study-kicker">YOUR STUDY SPACE</span>
+      <h2>Ready to practise?</h2>
+      <p>Choose a subject and build confidence, one practice set at a time.</p>
       <button id="installAppButton" class="install-app-btn" type="button" onclick="installApp()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 3v12m0 0 4-4m-4 4-4-4"/>
@@ -1429,8 +1436,9 @@
         <div id="recentAttemptsList" class="recent-attempts-list" hidden></div>
       </div>
     </section>
+    <h3 class="study-section-heading">Browse subjects</h3>
     <div id="subjectButtons" class="grid"></div>
-    <button class="admin-launcher" onclick="openAdminPanel()">&#9881; Admin Panel</button>
+    <p class="study-note">Practice progress is saved on this device.</p>
   </div>
 
   <!-- CHAPTER SCREEN -->
@@ -1490,6 +1498,8 @@
 
     <div id="question" class="question"></div>
     <div id="options" class="options-container"></div>
+    <section id="practiceExplanation" class="practice-explanation" hidden aria-live="polite"></section>
+    <details class="practice-palette"><summary>Question navigator <span id="paletteSummary"></span></summary><div id="practicePalette" class="palette-grid"></div></details>
 
     <div class="bottom">
       <button class="btn-secondary" onclick="prevQuestion()">&#8592; Prev</button>
@@ -2333,11 +2343,11 @@
 
   function renderSubjects(subjectRows) {
     let html = "";
-    const icons = ["&#128218;", "&#128300;", "&#127891;", "&#128202;"];
+    const icons = ["▤", "∑", "◇", "◎"];
     subjectRows.forEach((sub, i) => {
       const chapterCount = Object.keys(subjects[sub.name] || {}).length;
       html += `
-        <div class="card-btn" onclick="loadChapters('${escapeJs(sub.name)}')">
+        <button type="button" class="card-btn" onclick="loadChapters('${escapeHtml(escapeJs(sub.name))}')">
           <div class="card-content">
             <div class="card-icon">${escapeHtml(sub.icon || icons[i % icons.length])}</div>
             <div class="card-text">
@@ -2346,7 +2356,7 @@
             </div>
           </div>
           <span class="chevron">&#8250;</span>
-        </div>`;
+        </button>`;
     });
     subjectButtons.innerHTML = html || '<div class="admin-empty">No active subjects available.</div>';
     renderAttemptHistory();
@@ -2357,7 +2367,7 @@
     let html = "";
     for (let ch in subjects[sub]) {
       html += `
-        <div class="card-btn" onclick="loadData('${escapeJs(sub)}','${escapeJs(ch)}')">
+        <button type="button" class="card-btn" onclick="loadData('${escapeHtml(escapeJs(sub))}','${escapeHtml(escapeJs(ch))}')">
           <div class="card-content">
             <div class="card-icon">&#128196;</div>
             <div class="card-text">
@@ -2366,7 +2376,7 @@
             </div>
           </div>
           <span class="chevron">&#8250;</span>
-        </div>`;
+        </button>`;
     }
     subjectScreen.style.display = "none";
     chapterScreen.style.display = "block";
@@ -2441,7 +2451,7 @@
       const end = Math.min(i * QUESTIONS_PER_SECTION, data.length);
 
       html += `
-        <div class="card-btn" onclick="startTest(${i})">
+        <button type="button" class="card-btn" onclick="startTest(${i})">
           <div class="card-content">
             <div class="card-icon">&#128221;</div>
             <div class="card-text">
@@ -2450,7 +2460,7 @@
             </div>
           </div>
           <div class="badge">Start</div>
-        </div>`;
+        </button>`;
     }
 
     sectionButtons.innerHTML = html;
@@ -2468,7 +2478,7 @@
     filteredData = shuffleArray([...questionList]);
 
     filteredData.forEach(q => {
-      const originalCorrectText = q[q.Answer];
+      const originalCorrectKey = q.Answer;
       const allOptions = [];
       ["A", "B", "C", "D"].forEach(key => {
         if (q[key]) allOptions.push({ originalKey: key, text: q[key] });
@@ -2478,7 +2488,7 @@
       q._shuffledOptions = shuffledOptions;
 
       const letters = ["A", "B", "C", "D"];
-      const newCorrectIdx = shuffledOptions.findIndex(o => o.text === originalCorrectText);
+      const newCorrectIdx = shuffledOptions.findIndex(o => o.originalKey === originalCorrectKey);
       q._shuffledCorrectKey = letters[newCorrectIdx];
     });
 
@@ -2531,10 +2541,10 @@
     q._shuffledOptions.forEach((optObj, i) => {
       const letter = letters[i];
       html += `
-        <div class="option" onclick="select('${letter}')">
+        <button type="button" class="option" onclick="select('${letter}')">
           <div class="option-letter">${letter}</div>
-          <div class="option-text">${escapeHtml(optObj.text)}</div>
-        </div>`;
+          <span class="option-text">${escapeHtml(optObj.text)}</span>
+        </button>`;
     });
 
     options.innerHTML = html;
@@ -2546,6 +2556,7 @@
       document.querySelectorAll(".option").forEach((o, i) => {
         const letter = letters[i];
         o.classList.add("disabled");
+        o.setAttribute("aria-disabled","true");
 
         if (letter === correctAnswer) {
           o.classList.add("correct");
@@ -2582,6 +2593,7 @@
     document.querySelectorAll(".option").forEach((o, i) => {
       const letter = letters[i];
       o.classList.add("disabled");
+      o.setAttribute("aria-disabled","true");
 
       if (letter === correctAnswer) {
         o.classList.add("correct");
@@ -2801,6 +2813,7 @@
     correct.innerText = correctCount;
     wrong.innerText = wrongCount;
     progressBar.style.width = ((index + 1) / filteredData.length * 100) + "%";
+    renderPracticeExtras();
   }
 
 
@@ -3547,6 +3560,43 @@
     }
   }
 
+  // Existing practice state is the source of truth; no new question data is generated.
+  function renderPracticeExtras(){
+    const q=filteredData[index], explanation=document.getElementById("practiceExplanation"), palette=document.getElementById("practicePalette");
+    if(!q||!explanation||!palette)return;
+    explanation.hidden=!answers[index];
+    explanation.replaceChildren();
+    if(answers[index]){
+      const title=document.createElement("strong");
+      const key=q._shuffledCorrectKey;
+      title.textContent=key ? "Correct answer: "+key+". "+getShuffledOptionText(q,key) : "Answer key unavailable";
+      const body=document.createElement("p");body.textContent=q.Explanation||"No explanation has been provided for this question.";
+      explanation.append(title,body);
+    }
+    document.getElementById("paletteSummary").textContent=Object.keys(answers).length+"/"+filteredData.length+" answered";
+    palette.replaceChildren();
+    filteredData.forEach((item,i)=>{
+      const b=document.createElement("button");b.type="button";b.textContent=String(i+1);
+      const answered=Boolean(answers[i]);b.className="palette-cell"+(answered?" answered":"");
+      b.setAttribute("aria-label","Question "+(i+1)+(answered?", answered":", unanswered"));
+      if(i===index)b.setAttribute("aria-current","step");
+      b.onclick=()=>{index=i;showQuestion();document.getElementById("question").scrollIntoView({block:"nearest"});};
+      palette.append(b);
+    });
+  }
+  const appearanceButton=document.getElementById("appearanceButton");
+  function setAppearance(theme){
+    document.documentElement.dataset.appearance=theme;
+    appearanceButton.textContent=theme==="light"?"Dark mode":"Light mode";
+    try{localStorage.setItem("testbank-appearance",theme)}catch{}
+  }
+  setAppearance(document.documentElement.dataset.appearance==="light"?"light":"dark");
+  appearanceButton.addEventListener("click",()=>setAppearance(document.documentElement.dataset.appearance==="light"?"dark":"light"));
+  // Keep the student header out of the fixed admin overlay.
+  const adminOverlay=document.getElementById("adminScreen");
+  function updateAdminVisibility(){document.body.classList.toggle("admin-open",getComputedStyle(adminOverlay).display!=="none");}
+  new MutationObserver(updateAdminVisibility).observe(adminOverlay,{attributes:true,attributeFilter:["style","class"]});
+  updateAdminVisibility();
   loadSubjects();
 
   window.addEventListener("pagehide", () => saveAttemptProgress());

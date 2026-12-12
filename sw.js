@@ -1,9 +1,10 @@
-const CACHE_NAME = "testbank-pwa-v2";
+const CACHE_NAME = "testbank-pwa-refinement-1";
 const APP_BASE = new URL("./", self.location.href);
 const APP_SHELL = [
   APP_BASE.href,
   new URL("index.html", APP_BASE).href,
   new URL("manifest.json", APP_BASE).href,
+  new URL("refinement.css", APP_BASE).href,
   new URL("icon-192.svg", APP_BASE).href,
   new URL("icon-512.svg", APP_BASE).href,
   new URL("icon-192.png", APP_BASE).href,
